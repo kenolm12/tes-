@@ -34,7 +34,7 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 <header><div class="wrap nav">
 <a class="brand" href="#home" data-page-link="home"><span class="brand-word">Savastalk<small>SUARA SISWA, AKSI BERSAMA</small></span></a>
 <nav class="navlinks" aria-label="Navigasi utama"><a href="#home" data-page-link="home">Beranda</a><a href="#aspirasi" data-page-link="aspirasi">Aspirasi</a><a href="#menfess" data-page-link="menfess">Menfess</a><a href="#lacak" data-page-link="lacak">Lacak Pesan</a><a href="#osis" data-page-link="osis">Login OSIS</a></nav>
-<a class="site-logo" href="#home" data-page-link="home" aria-label="Logo Savastalk"><img src="assets/logo.png" alt="Logo sekolah / Savastalk" onerror="this.style.display='none'"></a>
+<a class="site-logo" href="#home" data-page-link="home" aria-label="Logo Savastalk"><img src="assets/logo.png" alt="Logo sekolah / Savastalk" onerror="this.style.display='none';this.parentElement.classList.add('logo-missing')"></a>
 <div class="navright"><div class="menu-wrap"><button class="menu-trigger" id="menuTrigger" aria-label="Buka menu" aria-expanded="false">⋮</button><div class="menu-pop" id="topMenu" role="menu">
 <button class="menu-item" type="button" data-target="#tutorial"><span class="mi">▣</span>Tutorial</button>
 <button class="menu-item" type="button" data-target="#keterangan"><span class="mi">ⓘ</span>Keterangan</button>
@@ -51,12 +51,12 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 <div class="hero-actions"><a class="btn primary" href="#aspirasi">Kirim Aspirasi <span>→</span></a><a class="btn outline" href="#lacak">Lacak Laporan</a></div>
 <div class="trust"><div class="avatars"><span>💡</span><span>💬</span><span>🌱</span></div><span>Setiap suara layak didengar dan dipertimbangkan.</span></div></div>
 <div class="hero-card"><div class="mock-top"><b>Ringkasan Savastalk</b><span class="live">● Ruang aspirasi</span></div>
-<div class="mock-stat"><small>Aspirasi tercatat di perangkat ini</small><strong id="heroCount">0</strong><span style="font-size:.82rem;opacity:.85">Terima kasih sudah berpartisipasi!</span></div>
+<div class="mock-stat"><small>Aspirasi tersimpan di server</small><strong id="heroCount">0</strong><span style="font-size:.82rem;opacity:.85">Terima kasih sudah berpartisipasi!</span></div>
 <div class="mock-bottom"><div class="mini"><b id="heroMenfess">0</b><small>Pesan Menfess</small></div><div class="mini"><b>24/7</b><small>Akses platform</small></div></div>
 <div class="activity"><span class="activity-icon">📝</span><div><b style="font-size:.88rem">Sampaikan dengan nyaman</b><small>Gunakan opsi anonim jika diperlukan</small></div></div>
 <div class="activity"><span class="activity-icon">🔎</span><div><b style="font-size:.88rem">Pantau kode tiketmu</b><small>Lihat status laporan kapan saja</small></div></div>
 </div></div></section>
-<div class="wrap stats"><div class="statgrid"><div class="statbox"><b id="statAspirasi">0</b><span>Total aspirasi lokal</span></div><div class="statbox"><b id="statMenfess">0</b><span>Pesan menfess lokal</span></div><div class="statbox"><b>3</b><span>Langkah mudah</span></div><div class="statbox"><b>100%</b><span>Partisipasi berarti</span></div></div></div>
+<div class="wrap stats"><div class="statgrid"><div class="statbox"><b id="statAspirasi">0</b><span>Total aspirasi</span></div><div class="statbox"><b id="statMenfess">0</b><span>Pesan menfess</span></div><div class="statbox"><b>3</b><span>Langkah mudah</span></div><div class="statbox"><b>100%</b><span>Partisipasi berarti</span></div></div></div>
 <section class="content page-view" data-page="fitur" id="fitur"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Kenali Savastalk</span><h2>Satu ruang, banyak cara berkontribusi.</h2><p>Fitur yang dirancang agar komunikasi siswa dan OSIS lebih terarah.</p></div></div>
 <div class="featuregrid">
 <article class="feature"><div class="feature-icon">🗣️</div><h3>Aspirasi &amp; Saran</h3><p>Sampaikan ide, kritik membangun, atau kendala sekolah melalui formulir yang sederhana.</p></article>
@@ -77,12 +77,12 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 <label class="checkrow field full"><input type="checkbox" id="aspAnon"> <span>Kirim sebagai anonim. Nama saya tidak ditampilkan pada catatan aspirasi.</span></label>
 <div class="field full"><button class="btn primary" type="submit">Kirim &amp; Buat Kode Tiket →</button></div>
 </form><div id="aspResult" class="result" role="status"></div></div></div></div></section>
-<section class="content page-view" data-page="lacak" id="lacak"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Pelacakan</span><h2>Sudah punya kode tiket?</h2><p>Masukkan kode untuk melihat catatan laporan pada browser ini.</p></div></div>
-<div class="panel"><div class="trackbox"><div class="trackrow"><input id="ticketInput" placeholder="Contoh: SAVA-AB12CD" aria-label="Kode tiket"><button class="btn primary" id="trackBtn">Lacak tiket</button></div><div class="trackresult" id="trackResult">Status dan detail tiket akan muncul di sini.</div></div><p class="hint">Catatan: karena ini prototipe lokal, tiket hanya bisa ditemukan pada browser/perangkat tempat laporan dibuat.</p></div></div></section>
+<section class="content page-view" data-page="lacak" id="lacak"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Pelacakan</span><h2>Sudah punya kode tiket?</h2><p>Masukkan kode untuk melihat status aspirasi dari Firestore.</p></div></div>
+<div class="panel"><div class="trackbox"><div class="trackrow"><input id="ticketInput" placeholder="Contoh: SAVA-AB12CD" aria-label="Kode tiket"><button class="btn primary" id="trackBtn">Lacak tiket</button></div><div class="trackresult" id="trackResult">Status dan detail tiket akan muncul di sini.</div></div><p class="hint">Kode tiket dapat dilacak dari perangkat mana pun selama Firestore Rules mengizinkan akses tiket tersebut.</p></div></div></section>
 <section class="content page-view" data-page="menfess" id="menfess" style="background:var(--surface2)"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Papan Menfess</span><h2>Sebarkan hal baik.</h2><p>Gunakan ruang ini untuk apresiasi dan pesan positif.</p></div></div>
-<div class="menfess-layout"><div class="panel"><h3>Tulis pesan</h3><p class="panel-sub">Pesan akan tampil di papan lokal perangkat ini.</p><form id="menfessForm"><div class="field"><label for="mfName">Nama tampilan</label><input id="mfName" maxlength="30" placeholder="Anonim / Nama panggilan"></div><div class="field" style="margin-top:13px"><label for="mfMessage">Pesan kamu</label><textarea id="mfMessage" minlength="5" maxlength="240" required placeholder="Tulis apresiasi atau pesan positif..."></textarea></div><button class="btn primary" style="margin-top:15px;width:100%">Posting pesan ♡</button></form><div class="notice">Mohon jaga etika. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi.</div></div>
+<div class="menfess-layout"><div class="panel"><h3>Tulis pesan</h3><p class="panel-sub">Pesan akan tampil untuk semua pengunjung.</p><form id="menfessForm"><div class="field"><label for="mfName">Nama tampilan</label><input id="mfName" maxlength="30" placeholder="Anonim / Nama panggilan"></div><div class="field" style="margin-top:13px"><label for="mfMessage">Pesan kamu</label><textarea id="mfMessage" minlength="5" maxlength="240" required placeholder="Tulis apresiasi atau pesan positif..."></textarea></div><button class="btn primary" style="margin-top:15px;width:100%">Posting pesan ♡</button></form><div class="notice">Mohon jaga etika. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi.</div></div>
 <div><div class="adminbar"><input class="searchbox" id="mfSearch" placeholder="Cari pesan..."></div><div class="postlist" id="postList"></div></div></div></div></section>
-<section class="content page-view" data-page="osis" id="osis"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Ruang Pengurus</span><h2>Ringkasan aspirasi.</h2><p>Area demo untuk meninjau kiriman yang tersimpan di perangkat ini.</p></div></div>
+<section class="content page-view" data-page="osis" id="osis"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Ruang Pengurus</span><h2>Ringkasan aspirasi.</h2><p>Area pengurus untuk meninjau kiriman dari Firestore.</p></div></div>
 <div class="panel" id="osisLoginPanel">
 <form id="osisLoginForm" class="formgrid" style="max-width:520px">
 <div class="field full"><label for="osisEmail">Email OSIS</label><input id="osisEmail" type="email" autocomplete="username" placeholder="osis@sekolah.sch.id" required></div>
@@ -90,7 +90,7 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 <div class="field full"><button class="btn primary" id="osisLoginButton" type="submit">Login Pengurus →</button></div>
 <p class="hint field full" id="osisLoginMessage" role="alert">Masuk menggunakan akun email dan password yang sudah terdaftar di Firebase Authentication.</p>
 </form></div>
-<div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><div id="adminList"></div><div class="notice">Catatan: login ini memakai Firebase Authentication. Data aspirasi pada tampilan rebuilt ini masih tersimpan lokal di browser, belum tersinkron ke Firestore.</div></div></div></section>
+<div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><div id="adminList"></div><div class="notice">Data aspirasi dan menfess diambil dari Firestore. Pastikan Firestore Rules sudah dipasang sesuai petunjuk.</div></div></div></section>
 </main>
 <section class="content page-view" data-page="tutorial" id="tutorial" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Tutorial singkat</h3><p class="panel-sub">Pilih menu Aspirasi untuk mengirim saran, lalu simpan kode tiket untuk melacak statusnya.</p><a class="btn secondary" href="#aspirasi">Mulai kirim aspirasi →</a></div></div></section>
 <section class="content page-view" data-page="keterangan" id="keterangan" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Keterangan</h3><p class="panel-sub">Savastalk adalah ruang penyampaian aspirasi dan pesan positif siswa.</p></div></div></section>
@@ -101,43 +101,54 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
 const save=(key,val)=>localStorage.setItem(key,JSON.stringify(val));
+let cloudAspirations=[]; let cloudMenfess=[];
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
-function ticketCode(){return 'SAVA-'+Math.random().toString(36).slice(2,8).toUpperCase()}
+function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const bytes=crypto.getRandomValues(new Uint8Array(12));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
 function refresh(){
- const a=read('sava_aspirations'),m=read('sava_menfess');
+ const a=cloudAspirations,m=cloudMenfess;
  ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
  ['#heroMenfess','#statMenfess'].forEach(s=>$(s).textContent=m.length);
  renderAdmin();renderMenfess();
 }
-$('#aspirationForm').addEventListener('submit',e=>{
- e.preventDefault();
- const anonymous=$('#aspAnon').checked;
- const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Tidak disebutkan'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Menunggu ditinjau'};
- const all=read('sava_aspirations');all.unshift(item);save('sava_aspirations',all);
- $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi tercatat di perangkat ini.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melihat catatan laporan. Ini belum mengirim data ke OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
- $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
- e.target.reset();refresh();toast('Aspirasi tersimpan secara lokal.');
+$('#aspirationForm').addEventListener('submit',async e=>{
+ e.preventDefault(); const button=e.target.querySelector('button[type=submit]'); button.disabled=true;
+ try {
+  const anonymous=$('#aspAnon').checked;
+  const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Tidak disebutkan'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
+  if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
+  await window.savaDB.addAspirasi(item); cloudAspirations.unshift(item);
+  $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi dari perangkat mana pun.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
+  $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
+  e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
+ } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
+ finally {button.disabled=false;}
 });
-function track(){
- const code=$('#ticketInput').value.trim().toUpperCase(),item=read('sava_aspirations').find(x=>x.code===code);
- $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p><span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tidak ditemukan pada browser ini. Periksa kembali kode tiket atau gunakan perangkat tempat laporan dibuat.';
+async function track(){
+ const code=$('#ticketInput').value.trim().toUpperCase(); if(!code)return;
+ $('#trackResult').textContent='Sedang mencari tiket...';
+ try { const item=await window.savaDB.getAspirasiByCode(code);
+  $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p><span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tiket tidak ditemukan.';
+ } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Pastikan Firestore Rules mengizinkan pembacaan tiket berdasarkan kode.';}
 }
 $('#trackBtn').addEventListener('click',track);$('#ticketInput').addEventListener('keydown',e=>{if(e.key==='Enter')track()});
-$('#menfessForm').addEventListener('submit',e=>{
- e.preventDefault();const all=read('sava_menfess');all.unshift({name:$('#mfName').value.trim()||'Anonim',message:$('#mfMessage').value.trim(),date:new Date().toISOString()});save('sava_menfess',all);e.target.reset();refresh();toast('Pesan tersimpan di papan lokal.');
+$('#menfessForm').addEventListener('submit',async e=>{
+ e.preventDefault(); const button=e.target.querySelector('button[type=submit]');button.disabled=true;
+ try {const item={name:$('#mfName').value.trim()||'Anonim',message:$('#mfMessage').value.trim(),date:new Date().toISOString()};
+  if(!window.savaDB) throw new Error('Firebase belum siap.'); await window.savaDB.addMenfess(item);cloudMenfess.unshift(item);e.target.reset();refresh();toast('Menfess berhasil diposting.');
+ } catch(err){toast('Gagal posting. Periksa koneksi dan Firestore Rules.');} finally{button.disabled=false;}
 });
 function renderMenfess(){
- const q=($('#mfSearch')?.value||'').toLowerCase(),items=read('sava_menfess').filter(x=>(x.message+x.name).toLowerCase().includes(q));
+ const q=($('#mfSearch')?.value||'').toLowerCase(),items=cloudMenfess.filter(x=>(x.message+x.name).toLowerCase().includes(q));
  $('#postList').innerHTML=items.length?items.map(x=>`<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p></article>`).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
 function renderAdmin(){
- const q=($('#adminSearch')?.value||'').toLowerCase(),items=read('sava_aspirations').filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
- $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div></article>`).join(''):'<div class="empty">Belum ada aspirasi tersimpan di browser ini.</div>';
+ const q=($('#adminSearch')?.value||'').toLowerCase(),items=cloudAspirations.filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
+ $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
 }
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);
 $('#exportBtn').addEventListener('click',()=>{
- const rows=read('sava_aspirations');if(!rows.length){toast('Belum ada data untuk diekspor.');return}
+ const rows=cloudAspirations;if(!rows.length){toast('Belum ada data untuk diekspor.');return}
  const cols=['code','date','category','name','title','message','status'];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='savastalk-aspirasi.csv';a.click();URL.revokeObjectURL(url);toast('File CSV berhasil disiapkan.');
 });
@@ -148,12 +159,15 @@ menuTrigger.addEventListener('click',()=>{const open=topMenu.classList.toggle('o
 document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')){topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');}});
 topMenu.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelector(btn.dataset.target)?.scrollIntoView({behavior:'smooth'});topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');}));
 $('#themeMenuBtn').addEventListener('click',()=>{$('#themeBtn').click();topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');});
+window.addEventListener('sava-menfess-loaded',e=>{cloudMenfess=e.detail;refresh();});
+window.addEventListener('sava-aspirasi-loaded',e=>{cloudAspirations=e.detail;refresh();});
 $('#year').textContent=new Date().getFullYear();refresh();
 </script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Konfigurasi Firebase project Savastalk yang sudah dipakai pada versi sebelumnya.
 const firebaseConfig = {
@@ -164,7 +178,21 @@ const firebaseConfig = {
   messagingSenderId: "300815893563",
   appId: "1:300815893563:web:2907201098e998a603081e"
 };
-const auth = getAuth(initializeApp(firebaseConfig));
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
+const normalizeAspirasi = d => ({code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',date:dateOf(d.createdAt||d.date)});
+const normalizeMenfess = d => ({name:d.name||d.from||'Anonim',message:d.message||d.msg||'',date:dateOf(d.createdAt||d.date)});
+window.savaDB = {
+ async addAspirasi(item){ await setDoc(doc(db,'aspirasi',item.code), {code:item.code,jenis:item.category,topik:item.category,judul:item.title,pesan:item.message,status:'Baru',createdAt:serverTimestamp(),nama:item.name,anonim:item.anonymous}); },
+ async getAspirasiByCode(code){ const snap=await getDoc(doc(db,'aspirasi',code)); return snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null; },
+ async addMenfess(item){ await addDoc(collection(db,'menfess'), {from:item.name,to:'Umum',msg:item.message,createdAt:serverTimestamp()}); },
+ async loadMenfess(){ const snap=await getDocs(query(collection(db,'menfess'),orderBy('createdAt','desc'))); window.cloudMenfessCache=snap.docs.map(x=>normalizeMenfess(x.data())); return window.cloudMenfessCache; },
+ async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); }
+};
+try { const posts=await window.savaDB.loadMenfess(); window.dispatchEvent(new CustomEvent('sava-menfess-loaded',{detail:posts})); } catch(err) { console.warn('Menfess Firestore belum dapat dibaca:',err); }
+window.addEventListener('sava-menfess-loaded',e=>{ window.cloudMenfessCache=e.detail; document.dispatchEvent(new Event('sava-refresh-cloud')); });
 const loginPanel = document.getElementById('osisLoginPanel');
 const dashboard = document.getElementById('osisDashboard');
 const loginForm = document.getElementById('osisLoginForm');
@@ -193,7 +221,7 @@ document.getElementById('osisLogoutBtn').addEventListener('click', async () => {
   catch { loginMessage.textContent = 'Gagal keluar. Periksa koneksi internet lalu coba lagi.'; }
 });
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   const allowedEmail = 'osismpk141@sch.id';
   const isAuthorized = !!user && (user.email || '').toLowerCase() === allowedEmail;
   loginPanel.hidden = isAuthorized;
@@ -201,7 +229,7 @@ onAuthStateChanged(auth, (user) => {
   if (isAuthorized) {
     document.getElementById('osisSignedInAs').textContent = 'Login sebagai ' + user.email;
     // Pastikan tampilan dashboard menampilkan data lokal setelah login.
-    document.getElementById('adminSearch').dispatchEvent(new Event('input'));
+    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
   } else if (user) {
     signOut(auth);
     loginMessage.textContent = 'Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.';
