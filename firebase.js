@@ -62,6 +62,27 @@ const normalizeMenfess = d => ({
   date: dateOf(d.createdAt || d.date)
 });
 
+// AKSES FIREBASE UNTUK APP.JS DAN WORKER
+window.savaAuth = {
+  getCurrentUser() {
+    return auth.currentUser;
+  },
+
+  async getIdToken() {
+    const user = auth.currentUser;
+
+    if (!user) {
+      throw new Error("Silakan login sebagai OSIS terlebih dahulu.");
+    }
+
+    if ((user.email || "").toLowerCase() !== "osismpk141@sch.id") {
+      throw new Error("Akun ini tidak memiliki akses OSIS.");
+    }
+
+    return await user.getIdToken(true);
+  }
+};
+
 // DATABASE
 window.savaDB = {
 
@@ -145,26 +166,6 @@ window.savaDB = {
     }
 
     await deleteDoc(doc(db, "menfess", id));
-  }
-};
-
-// AKSES AUTENTIKASI UNTUK WORKER LAPOR
-window.savaAuth = {
-  async getIdToken() {
-    const user = auth.currentUser;
-
-    if (
-      !user ||
-      (user.email || "").toLowerCase() !== "osismpk141@sch.id"
-    ) {
-      throw new Error("Silakan login menggunakan akun OSIS.");
-    }
-
-    return await user.getIdToken();
-  },
-
-  getCurrentUser() {
-    return auth.currentUser;
   }
 };
 
@@ -259,7 +260,6 @@ onAuthStateChanged(auth, async user => {
 
   } else if (user) {
     await signOut(auth);
-
     loginMessage.textContent =
       "Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.";
   }
