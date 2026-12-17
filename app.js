@@ -5,7 +5,7 @@ const save=(key,val)=>localStorage.setItem(key,JSON.stringify(val));
 let cloudAspirations=[]; let cloudMenfess=[];
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
-function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const bytes=crypto.getRandomValues(new Uint8Array(4));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
+function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const bytes=crypto.getRandomValues(new Uint8Array(12));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
 function refresh(){
  const a=cloudAspirations,m=cloudMenfess;
  ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
@@ -21,7 +21,7 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   await window.savaDB.addAspirasi(item); cloudAspirations.unshift(item);
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi dari perangkat mana pun.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
-  e.target.reset();refresh();toast('Aspirasi berhasil terkirim.');
+  e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
  } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
  finally {button.disabled=false;}
 });
@@ -30,7 +30,7 @@ async function track(){
  $('#trackResult').textContent='Sedang mencari tiket...';
  try { const item=await window.savaDB.getAspirasiByCode(code);
   $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tiket tidak ditemukan.';
- } catch(err){$('#trackResult').textContent='Tidak dapat menemukan tiket.';}
+ } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Pastikan Firestore Rules mengizinkan pembacaan tiket berdasarkan kode.';}
 }
 $('#trackBtn').addEventListener('click',track);$('#ticketInput').addEventListener('keydown',e=>{if(e.key==='Enter')track()});
 function spotifyTrackUrl(raw){
@@ -61,99 +61,17 @@ $('#menfessForm').addEventListener('submit',async e=>{
   if(!window.savaDB) throw new Error('Firebase belum siap.');
   await window.savaDB.addMenfess(item);
   cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');toast('Menfess berhasil dikirim.');
- } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi anda');}
+ } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi dan Firestore Rules.');}
  finally{button.disabled=false;}
 });
-
-let isOsis = false;
-
-window.addEventListener('sava-osis-auth-changed', e => {
-  isOsis = !!e.detail?.isAuthorized;
-  renderMenfess();
-});
-
-function renderMenfess() {
-  const q = ($('#mfSearch')?.value || '').toLowerCase();
-
-  const items = cloudMenfess.filter(x =>
-    (x.message + x.name).toLowerCase().includes(q)
-  );
-
-  $('#postList').innerHTML = items.length
-    ? items.map(x => {
-        const spotify = spotifyTrackUrl(x.spotifyUrl || '');
-
-        const player = spotify
-          ? `<iframe class="mf-spotify"
-              src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}"
-              title="Pemutar Spotify"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              loading="lazy"></iframe>
-             <a class="mf-track-link"
-              href="${escapeHTML(spotify.url)}"
-              target="_blank" rel="noopener noreferrer">
-              Buka lagu di Spotify ↗
-             </a>`
-          : '';
-
-        const deleteButton = isOsis
-          ? `<button class="btn danger delete-menfess"
-               type="button" data-id="${escapeHTML(x.id)}">
-               Hapus Menfess
-             </button>`
-          : '';
-
-        return `<article class="post">
-          <div class="post-top">
-            <b>${escapeHTML(x.name)}</b>
-            <span>
-              ${new Date(x.date).toLocaleDateString('id-ID')}
-              · <span class="posttag">Pesan positif</span>
-            </span>
-          </div>
-
-          <p>${escapeHTML(x.message)}</p>
-          ${player}
-          ${deleteButton}
-        </article>`;
-      }).join('')
-    : '<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
+function renderMenfess(){
+ const q=($('#mfSearch')?.value||'').toLowerCase(),items=cloudMenfess.filter(x=>(x.message+x.name).toLowerCase().includes(q));
+ $('#postList').innerHTML=items.length?items.map(x=>{
+  const spotify=spotifyTrackUrl(x.spotifyUrl||'');
+  const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
+  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}</article>`;
+ }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
-
-// EVENT HAPUS MENFESS
-$('#postList').addEventListener('click', async e => {
-  const button = e.target.closest('.delete-menfess');
-
-  if (!button) return;
-
-  if (!isOsis) {
-    toast('Hanya pengurus OSIS yang bisa menghapus Menfess.');
-    return;
-  }
-
-  const id = button.dataset.id;
-  if (!id) return;
-
-  if (!confirm('Yakin ingin menghapus Menfess ini secara permanen?')) {
-    return;
-  }
-
-  button.disabled = true;
-
-  try {
-    await window.savaDB.deleteMenfess(id);
-
-    cloudMenfess = cloudMenfess.filter(x => x.id !== id);
-    window.cloudMenfessCache = cloudMenfess;
-
-    renderMenfess();
-    toast('Menfess berhasil dihapus.');
-
-  } catch(err) {
-    button.disabled = false;
-    toast('Gagal menghapus Menfess. Periksa koneksi dan Firestore Rules.');
-  }
-});
 function renderAdmin(){
  const q=($('#adminSearch')?.value||'').toLowerCase(),items=cloudAspirations.filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
  $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select><textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';

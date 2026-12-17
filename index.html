@@ -1,106 +1,121 @@
-<!doctype html>  <html lang="id">  
-<head>  
-<meta charset="utf-8">  
-<meta name="viewport" content="width=device-width, initial-scale=1">  
-<meta name="theme-color" content="#0d6b4b">  
-<title>Savastalk — Platform Aspirasi OSIS</title>    <link rel="stylesheet" href="styles.css">  
-</head>  
-<body>  
-<header><div class="wrap nav">  
-<div class="brand-lockup"><a class="site-logo" href="#home" data-page-link="home" aria-label="Logo Savastalk"><img src="assets/logo.png" alt="Logo sekolah / Savastalk" onerror="this.style.display=none;this.parentElement.classList.add('logo-missing')"></a><a class="brand" href="#home" data-page-link="home"><span class="brand-word">Savastalk<small>SUARA SISWA, AKSI BERSAMA</small></span></a></div>  
-<nav class="navlinks" aria-label="Navigasi utama"><a href="#home" data-page-link="home">Beranda</a><a href="#aspirasi" data-page-link="aspirasi">Aspirasi</a><a href="#menfess" data-page-link="menfess">Menfess</a><a href="#lacak" data-page-link="lacak">Lacak Pesan</a><a href="#osis" data-page-link="osis">Login OSIS</a></nav>  
-<div class="navright"><div class="menu-wrap"><button class="menu-trigger" id="menuTrigger" aria-label="Buka menu" aria-expanded="false">⋮</button><div class="menu-pop" id="topMenu" role="menu">  
-<button class="menu-item" type="button" data-target="#tutorial"><span class="mi">▣</span>Tutorial</button>  
-<button class="menu-item" type="button" data-target="#keterangan"><span class="mi">ⓘ</span>Keterangan</button>  
-<button class="menu-item" type="button" data-target="#fitur"><span class="mi">▦</span>Fitur</button>  
-<button class="menu-item" type="button" data-target="#perjanjian"><span class="mi">▤</span>Perjanjian</button>  
-<div class="menu-sep"></div><button class="menu-item" type="button" id="themeMenuBtn"><span class="mi">⚙</span>Setting · Ganti tema</button>  
-</div></div><button class="iconbtn" id="themeBtn" aria-label="Ganti tema">☾</button></div>  
-</div></header>  
-<div class="rules-overlay" id="rulesOverlay" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" aria-describedby="rulesIntro">  
-  <div class="rules-modal">  
-    <div class="rules-mark" aria-hidden="true">!</div>  
-    <p class="rules-eyebrow">Sebelum melanjutkan</p>  
-    <h2 id="rulesTitle">PERHATIAN!</h2>  
-    <p id="rulesIntro" class="rules-intro">Mohon baca dan ikuti aturan penggunaan Savastalk berikut ini.</p>  
-    <ol class="rules-list">  
-      <li><b>Gunakan bahasa yang sopan.</b> Sampaikan pendapat tanpa menghina atau merendahkan orang lain.</li>  
-      <li><b>Dilarang melakukan perundungan.</b> Jangan mengirim ancaman, ujaran kebencian, atau pesan yang menyerang seseorang.</li>  
-      <li><b>Jaga privasi.</b> Jangan membagikan nomor telepon, alamat, kata sandi, foto pribadi, atau data pribadi siapa pun.</li>  
-      <li><b>Berikan informasi yang bertanggung jawab.</b> Hindari fitnah, hoaks, spam, dan tuduhan yang tidak dapat dipertanggungjawabkan.</li>  
-      <li><b>Gunakan Menfess untuk hal positif.</b> Kirim apresiasi, dukungan, atau pesan yang membangun.</li>  
-      <li><b>Pahami batas privasi.</b> Jangan menuliskan hal yang tidak ingin dibaca oleh pengelola website atau pihak yang berwenang.</li>  
-    </ol>  
-    <p class="rules-note">Dengan melanjutkan, kamu menyatakan sudah membaca dan bersedia mengikuti aturan di atas.</p>  
-    <button type="button" class="btn primary rules-accept" id="acceptRules">Saya Mengerti &amp; Setuju</button>  
-  </div>  
-</div>  
-<main id="home">  
-<section class="hero page-view active-view" data-page="home"><div class="wrap hero-grid">  
-<div><span class="eyebrow"><span class="dot"></span> Platform Aspirasi OSIS</span>  
-<h1>Suaramu punya arti.<br><span class="gradient">Perubahan dimulai di sini.</span></h1>  
-<p class="lead">Ruang aman dan nyaman bagi siswa SMPN 141 Jakarta untuk berbagi ide, menyampaikan aspirasi, dan ikut membangun lingkungan sekolah yang lebih baik.</p>  
-<div class="hero-actions"><a class="btn primary" href="#aspirasi">Kirim Aspirasi <span>→</span></a><a class="btn outline" href="#lacak">Lacak Laporan</a></div>  
-<div class="trust"><div class="avatars"><span>💡</span><span>💬</span><span>🌱</span></div><span>Setiap suara layak didengar dan dipertimbangkan.</span></div></div>  
-<div class="hero-card"><div class="mock-top"><b>Ringkasan Savastalk</b><span class="live">● Ruang aspirasi</span></div>  
-<div class="mock-stat"><small>Aspirasi tersimpan di server</small><strong id="heroCount">0</strong><span style="font-size:.82rem;opacity:.85">Terima kasih sudah berpartisipasi!</span></div>  
-<div class="mock-bottom"><div class="mini"><b id="heroMenfess">0</b><small>Pesan Menfess</small></div><div class="mini"><b>24/7</b><small>Akses platform</small></div></div>  
-<div class="activity"><span class="activity-icon">📝</span><div><b style="font-size:.88rem">Sampaikan dengan nyaman</b><small>Gunakan opsi anonim jika diperlukan</small></div></div>  
-<div class="activity"><span class="activity-icon">🔎</span><div><b style="font-size:.88rem">Pantau kode tiketmu</b><small>Lihat status laporan kapan saja</small></div></div>  
-</div></div></section>  
-<div class="wrap stats"><div class="statgrid"><div class="statbox"><b id="statAspirasi">0</b><span>Total aspirasi</span></div><div class="statbox"><b id="statMenfess">0</b><span>Pesan menfess</span></div><div class="statbox"><b>3</b><span>Langkah mudah</span></div><div class="statbox"><b>100%</b><span>Partisipasi berarti</span></div></div></div>  
-<section class="content page-view" data-page="fitur" id="fitur"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Kenali Savastalk</span><h2>Satu ruang, banyak cara berkontribusi.</h2><p>Fitur yang dirancang agar komunikasi siswa dan OSIS lebih terarah.</p></div></div>  
-<div class="featuregrid">  
-<article class="feature"><div class="feature-icon">🗣️</div><h3>Aspirasi &amp; Saran</h3><p>Sampaikan ide, kritik membangun, atau kendala sekolah melalui formulir yang sederhana.</p></article>  
-<article class="feature"><div class="feature-icon">🎟️</div><h3>Kode Tiket Otomatis</h3><p>Setiap kiriman mendapat kode unik yang bisa digunakan untuk mengecek catatan laporan.</p></article>  
-<article class="feature"><div class="feature-icon">🕵️</div><h3>Opsi Anonim</h3><p>Kamu bisa memilih untuk tidak menampilkan nama pada laporan yang dikirim.</p></article>  
-<article class="feature"><div class="feature-icon">💌</div><h3>Menfess Sekolah</h3><p>Bagikan pesan positif, apresiasi, dan semangat untuk warga sekolah.</p></article>  
-<article class="feature"><div class="feature-icon">📊</div><h3>Ringkasan Laporan</h3><p>Pengurus dapat melihat daftar laporan yang tersimpan pada perangkat yang sama.</p></article>  
-<article class="feature"><div class="feature-icon">🌗</div><h3>Tampilan Fleksibel</h3><p>Mode terang dan gelap dengan layout yang nyaman digunakan di ponsel maupun komputer.</p></article>  
-</div></div></section>  
-<section class="content page-view" data-page="aspirasi" id="aspirasi" style="background:var(--surface2)"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Form Aspirasi</span><h2>Ayo, sampaikan suaramu.</h2><p>Tuliskan dengan jelas dan tetap santun, ya.</p></div></div>  
-<div class="split"><div><h3 style="font:800 1.5rem Manrope">Perubahan besar berawal dari satu masukan.</h3><p style="color:var(--muted)">Ceritakan hal yang ingin kamu perbaiki atau ide yang ingin kamu wujudkan di sekolah. Aspirasi yang baik membantu kita mencari solusi bersama.</p><div class="notice">🔒 <b>Catatan privasi:</b> pada versi demo ini, data disimpan di penyimpanan browser perangkatmu. Jangan masukkan informasi pribadi yang sensitif.</div></div>  
-<div class="panel"><h3>Kirim aspirasi</h3><p class="panel-sub">Isi formulir berikut untuk membuat tiket aspirasi.</p>  
-<form id="aspirationForm" class="formgrid">  
-<div class="field"><label for="aspCategory">Kategori</label><select id="aspCategory" required><option value="">Pilih kategori</option><option>Fasilitas Sekolah</option><option>Akademik & Pembelajaran</option><option>Ekstrakurikuler</option><option>Kebersihan & Lingkungan</option><option>Acara & Kegiatan</option><option>Lainnya</option></select></div>  
-<div class="field"><label for="aspName">Nama (opsional)</label><input id="aspName" placeholder="Nama panggilan"></div>  
-<div class="field full"><label for="aspTitle">Judul aspirasi</label><input id="aspTitle" maxlength="90" required placeholder="Contoh: Usulan tempat sampah terpilah"></div>  
-<div class="field full"><label for="aspMessage">Ceritakan aspirasi kamu</label><textarea id="aspMessage" minlength="10" maxlength="1200" required placeholder="Jelaskan kondisi, ide, atau solusi yang kamu usulkan..."></textarea><span class="hint">Minimal 10 karakter. Hindari menyebut data pribadi orang lain.</span></div>  
-<label class="checkrow field full"><input type="checkbox" id="aspAnon"> <span>Kirim sebagai anonim. Nama saya tidak ditampilkan pada catatan aspirasi.</span></label>  
-<div class="field full"><button class="btn primary" type="submit">Kirim &amp; Buat Kode Tiket →</button></div>  
-</form><div id="aspResult" class="result" role="status"></div></div></div></div></section>  
-<section class="content page-view" data-page="lacak" id="lacak"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Pelacakan</span><h2>Sudah punya kode tiket?</h2><p>Masukkan kode untuk melihat status aspirasi dari Firestore.</p></div></div>  
-<div class="panel"><div class="trackbox"><div class="trackrow"><input id="ticketInput" placeholder="Contoh: SAVA-AB12CD" aria-label="Kode tiket"><button class="btn primary" id="trackBtn">Lacak tiket</button></div><div class="trackresult" id="trackResult">Status dan detail tiket akan muncul di sini.</div></div><p class="hint">Kode tiket dapat dilacak dari perangkat mana pun selama Firestore Rules mengizinkan akses tiket tersebut.</p></div></div></section>  
-<section class="content page-view" data-page="menfess" id="menfess" style="background:var(--surface2)"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Papan Menfess</span><h2>Sebarkan hal baik.</h2><p>Gunakan ruang ini untuk apresiasi dan pesan positif.</p></div></div>  
-<div class="mf-hub">  
-<div class="mf-actions">  
-<button class="mf-action-card" id="showMfCompose" type="button"><span class="mf-action-icon">✉</span><b>Kirim pesan</b><small>Tulis pesan positif untuk warga sekolah</small></button>  
-<button class="mf-action-card" id="showMfFeed" type="button"><span class="mf-action-icon">♡</span><b>Lihat pesan</b><small>Baca pesan yang sudah dibagikan</small></button>  
-</div>  
-<div class="panel mf-compose-view" id="mfComposeView" hidden>  
-<button class="mf-back" id="mfBackFromCompose" type="button">← Kembali</button>  
-<h3>Kirim menfess</h3><p class="panel-sub">Bagikan pesan baik dan lagu yang ingin kamu sertakan.</p>  
-<form id="menfessForm">  
-<div class="field"><label for="mfName">Nama tampilan</label><input id="mfName" maxlength="30" placeholder="Anonim / Nama panggilan"></div>  
-<div class="field" style="margin-top:13px"><label for="mfMessage">Pesan kamu</label><textarea id="mfMessage" minlength="5" maxlength="240" required placeholder="Tulis apresiasi atau pesan positif..."></textarea></div>  
-<div class="field" style="margin-top:13px"><label for="mfSpotify">Link Spotify (opsional)</label><input id="mfSpotify" type="url" placeholder="https://open.spotify.com/track/..."><small class="hint">Tempel tautan lagu Spotify. Pemutar lagu akan ditampilkan bersama pesan.</small></div>  
-<button class="btn primary" type="submit" style="margin-top:15px;width:100%">Kirim pesan ♡</button>  
-</form><div class="notice">Mohon jaga etika. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi.</div>  
-</div>  
-<div class="mf-feed-view" id="mfFeedView" hidden><div class="feed-heading"><button class="mf-back" id="mfBackFromFeed" type="button">← Kembali</button><h3>Pesan dari warga sekolah</h3></div><div class="adminbar"><input class="searchbox" id="mfSearch" placeholder="Cari pesan..."></div><div class="postlist" id="postList"></div></div>  
-</div></div></section>  
-<section class="content page-view" data-page="osis" id="osis"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Ruang Pengurus</span><h2>Ringkasan aspirasi.</h2><p>Area pengurus untuk meninjau kiriman dari Firestore.</p></div></div>  
-<div class="panel" id="osisLoginPanel">  
-<form id="osisLoginForm" class="formgrid" style="max-width:520px">  
-<div class="field full"><label for="osisEmail">Email OSIS</label><input id="osisEmail" type="email" autocomplete="username" placeholder="osis@sekolah.sch.id" required></div>  
-<div class="field full"><label for="osisPassword">Password</label><input id="osisPassword" type="password" autocomplete="current-password" required></div>  
-<div class="field full"><button class="btn primary" id="osisLoginButton" type="submit">Login Pengurus →</button></div>  
-<p class="hint field full" id="osisLoginMessage" role="alert">Masuk menggunakan akun email dan password yang sudah terdaftar di Firebase Authentication.</p>  
-</form></div>  
-<div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><div id="adminList"></div><div class="notice">Data aspirasi dan menfess diambil dari Firestore. Pastikan Firestore Rules sudah dipasang sesuai petunjuk.</div></div></div></section>  
-</main>  
-<section class="content page-view" data-page="tutorial" id="tutorial" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Tutorial singkat</h3><p class="panel-sub">Pilih menu Aspirasi untuk mengirim saran, lalu simpan kode tiket untuk melacak statusnya.</p><a class="btn secondary" href="#aspirasi">Mulai kirim aspirasi →</a></div></div></section>  
-<section class="content page-view" data-page="keterangan" id="keterangan" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Keterangan</h3><p class="panel-sub">Savastalk adalah ruang penyampaian aspirasi dan pesan positif siswa.</p></div></div></section>  
-<section class="content page-view" data-page="perjanjian" id="perjanjian" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Perjanjian penggunaan</h3><p class="panel-sub">Gunakan bahasa yang sopan. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi orang lain.</p></div></div></section>  
-<footer><div class="wrap foot"><div><b>Savastalk</b><br>Suara siswa, aksi bersama.</div><div>Platform Aspirasi OSIS · SMPN 141 Jakarta<br>© <span id="year"></span> Savastalk</div></div></footer>  
-<div class="toast" id="toast"></div>    <script src="app.js" defer></script>    <script type="module" src="firebase.js"></script>  </body></html>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d6b4b">
+<title>Savastalk — Platform Aspirasi OSIS</title>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="wrap nav">
+<div class="brand-lockup"><a class="site-logo" href="#home" data-page-link="home" aria-label="Logo Savastalk"><img src="assets/logo.png" alt="Logo sekolah / Savastalk" onerror="this.style.display=none;this.parentElement.classList.add('logo-missing')"></a><a class="brand" href="#home" data-page-link="home"><span class="brand-word">Savastalk<small>SUARA SISWA, AKSI BERSAMA</small></span></a></div>
+<nav class="navlinks" aria-label="Navigasi utama"><a href="#home" data-page-link="home">Beranda</a><a href="#aspirasi" data-page-link="aspirasi">Aspirasi</a><a href="#menfess" data-page-link="menfess">Menfess</a><a href="#lacak" data-page-link="lacak">Lacak Pesan</a><a href="#osis" data-page-link="osis">Login OSIS</a></nav>
+<div class="navright"><div class="menu-wrap"><button class="menu-trigger" id="menuTrigger" aria-label="Buka menu" aria-expanded="false">⋮</button><div class="menu-pop" id="topMenu" role="menu">
+<button class="menu-item" type="button" data-target="#tutorial"><span class="mi">▣</span>Tutorial</button>
+<button class="menu-item" type="button" data-target="#keterangan"><span class="mi">ⓘ</span>Keterangan</button>
+<button class="menu-item" type="button" data-target="#fitur"><span class="mi">▦</span>Fitur</button>
+<button class="menu-item" type="button" data-target="#perjanjian"><span class="mi">▤</span>Perjanjian</button>
+<div class="menu-sep"></div><button class="menu-item" type="button" id="themeMenuBtn"><span class="mi">⚙</span>Setting · Ganti tema</button>
+</div></div><button class="iconbtn" id="themeBtn" aria-label="Ganti tema">☾</button></div>
+</div></header>
+<div class="rules-overlay" id="rulesOverlay" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" aria-describedby="rulesIntro">
+  <div class="rules-modal">
+    <div class="rules-mark" aria-hidden="true">!</div>
+    <p class="rules-eyebrow">Sebelum melanjutkan</p>
+    <h2 id="rulesTitle">PERHATIAN!</h2>
+    <p id="rulesIntro" class="rules-intro">Mohon baca dan ikuti aturan penggunaan Savastalk berikut ini.</p>
+    <ol class="rules-list">
+      <li><b>Gunakan bahasa yang sopan.</b> Sampaikan pendapat tanpa menghina atau merendahkan orang lain.</li>
+      <li><b>Dilarang melakukan perundungan.</b> Jangan mengirim ancaman, ujaran kebencian, atau pesan yang menyerang seseorang.</li>
+      <li><b>Jaga privasi.</b> Jangan membagikan nomor telepon, alamat, kata sandi, foto pribadi, atau data pribadi siapa pun.</li>
+      <li><b>Berikan informasi yang bertanggung jawab.</b> Hindari fitnah, hoaks, spam, dan tuduhan yang tidak dapat dipertanggungjawabkan.</li>
+      <li><b>Gunakan Menfess untuk hal positif.</b> Kirim apresiasi, dukungan, atau pesan yang membangun.</li>
+      <li><b>Pahami batas privasi.</b> Jangan menuliskan hal yang tidak ingin dibaca oleh pengelola website atau pihak yang berwenang.</li>
+    </ol>
+    <p class="rules-note">Dengan melanjutkan, kamu menyatakan sudah membaca dan bersedia mengikuti aturan di atas.</p>
+    <button type="button" class="btn primary rules-accept" id="acceptRules">Saya Mengerti &amp; Setuju</button>
+  </div>
+</div>
+<main id="home">
+<section class="hero page-view active-view" data-page="home"><div class="wrap hero-grid">
+<div><span class="eyebrow"><span class="dot"></span> Platform Aspirasi OSIS</span>
+<h1>Suaramu punya arti.<br><span class="gradient">Perubahan dimulai di sini.</span></h1>
+<p class="lead">Ruang aman dan nyaman bagi siswa SMPN 141 Jakarta untuk berbagi ide, menyampaikan aspirasi, dan ikut membangun lingkungan sekolah yang lebih baik.</p>
+<div class="hero-actions"><a class="btn primary" href="#aspirasi">Kirim Aspirasi <span>→</span></a><a class="btn outline" href="#lacak">Lacak Laporan</a></div>
+<div class="trust"><div class="avatars"><span>💡</span><span>💬</span><span>🌱</span></div><span>Setiap suara layak didengar dan dipertimbangkan.</span></div></div>
+<div class="hero-card"><div class="mock-top"><b>Ringkasan Savastalk</b><span class="live">● Ruang aspirasi</span></div>
+<div class="mock-stat"><small>Aspirasi tersimpan di server</small><strong id="heroCount">0</strong><span style="font-size:.82rem;opacity:.85">Terima kasih sudah berpartisipasi!</span></div>
+<div class="mock-bottom"><div class="mini"><b id="heroMenfess">0</b><small>Pesan Menfess</small></div><div class="mini"><b>24/7</b><small>Akses platform</small></div></div>
+<div class="activity"><span class="activity-icon">📝</span><div><b style="font-size:.88rem">Sampaikan dengan nyaman</b><small>Gunakan opsi anonim jika diperlukan</small></div></div>
+<div class="activity"><span class="activity-icon">🔎</span><div><b style="font-size:.88rem">Pantau kode tiketmu</b><small>Lihat status laporan kapan saja</small></div></div>
+</div></div></section>
+<div class="wrap stats"><div class="statgrid"><div class="statbox"><b id="statAspirasi">0</b><span>Total aspirasi</span></div><div class="statbox"><b id="statMenfess">0</b><span>Pesan menfess</span></div><div class="statbox"><b>3</b><span>Langkah mudah</span></div><div class="statbox"><b>100%</b><span>Partisipasi berarti</span></div></div></div>
+<section class="content page-view" data-page="fitur" id="fitur"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Kenali Savastalk</span><h2>Satu ruang, banyak cara berkontribusi.</h2><p>Fitur yang dirancang agar komunikasi siswa dan OSIS lebih terarah.</p></div></div>
+<div class="featuregrid">
+<article class="feature"><div class="feature-icon">🗣️</div><h3>Aspirasi &amp; Saran</h3><p>Sampaikan ide, kritik membangun, atau kendala sekolah melalui formulir yang sederhana.</p></article>
+<article class="feature"><div class="feature-icon">🎟️</div><h3>Kode Tiket Otomatis</h3><p>Setiap kiriman mendapat kode unik yang bisa digunakan untuk mengecek catatan laporan.</p></article>
+<article class="feature"><div class="feature-icon">🕵️</div><h3>Opsi Anonim</h3><p>Kamu bisa memilih untuk tidak menampilkan nama pada laporan yang dikirim.</p></article>
+<article class="feature"><div class="feature-icon">💌</div><h3>Menfess Sekolah</h3><p>Bagikan pesan positif, apresiasi, dan semangat untuk warga sekolah.</p></article>
+<article class="feature"><div class="feature-icon">📊</div><h3>Ringkasan Laporan</h3><p>Pengurus dapat melihat daftar laporan yang tersimpan pada perangkat yang sama.</p></article>
+<article class="feature"><div class="feature-icon">🌗</div><h3>Tampilan Fleksibel</h3><p>Mode terang dan gelap dengan layout yang nyaman digunakan di ponsel maupun komputer.</p></article>
+</div></div></section>
+<section class="content page-view" data-page="aspirasi" id="aspirasi" style="background:var(--surface2)"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Form Aspirasi</span><h2>Ayo, sampaikan suaramu.</h2><p>Tuliskan dengan jelas dan tetap santun, ya.</p></div></div>
+<div class="split"><div><h3 style="font:800 1.5rem Manrope">Perubahan besar berawal dari satu masukan.</h3><p style="color:var(--muted)">Ceritakan hal yang ingin kamu perbaiki atau ide yang ingin kamu wujudkan di sekolah. Aspirasi yang baik membantu kita mencari solusi bersama.</p><div class="notice">🔒 <b>Catatan privasi:</b> pada versi demo ini, data disimpan di penyimpanan browser perangkatmu. Jangan masukkan informasi pribadi yang sensitif.</div></div>
+<div class="panel"><h3>Kirim aspirasi</h3><p class="panel-sub">Isi formulir berikut untuk membuat tiket aspirasi.</p>
+<form id="aspirationForm" class="formgrid">
+<div class="field"><label for="aspCategory">Kategori</label><select id="aspCategory" required><option value="">Pilih kategori</option><option>Fasilitas Sekolah</option><option>Akademik & Pembelajaran</option><option>Ekstrakurikuler</option><option>Kebersihan & Lingkungan</option><option>Acara & Kegiatan</option><option>Lainnya</option></select></div>
+<div class="field"><label for="aspName">Nama (opsional)</label><input id="aspName" placeholder="Nama panggilan"></div>
+<div class="field full"><label for="aspTitle">Judul aspirasi</label><input id="aspTitle" maxlength="90" required placeholder="Contoh: Usulan tempat sampah terpilah"></div>
+<div class="field full"><label for="aspMessage">Ceritakan aspirasi kamu</label><textarea id="aspMessage" minlength="10" maxlength="1200" required placeholder="Jelaskan kondisi, ide, atau solusi yang kamu usulkan..."></textarea><span class="hint">Minimal 10 karakter. Hindari menyebut data pribadi orang lain.</span></div>
+<label class="checkrow field full"><input type="checkbox" id="aspAnon"> <span>Kirim sebagai anonim. Nama saya tidak ditampilkan pada catatan aspirasi.</span></label>
+<div class="field full"><button class="btn primary" type="submit">Kirim &amp; Buat Kode Tiket →</button></div>
+</form><div id="aspResult" class="result" role="status"></div></div></div></div></section>
+<section class="content page-view" data-page="lacak" id="lacak"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Pelacakan</span><h2>Sudah punya kode tiket?</h2><p>Masukkan kode untuk melihat status aspirasi dari Firestore.</p></div></div>
+<div class="panel"><div class="trackbox"><div class="trackrow"><input id="ticketInput" placeholder="Contoh: SAVA-AB12CD" aria-label="Kode tiket"><button class="btn primary" id="trackBtn">Lacak tiket</button></div><div class="trackresult" id="trackResult">Status dan detail tiket akan muncul di sini.</div></div><p class="hint">Kode tiket dapat dilacak dari perangkat mana pun selama Firestore Rules mengizinkan akses tiket tersebut.</p></div></div></section>
+<section class="content page-view" data-page="menfess" id="menfess" style="background:var(--surface2)"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Papan Menfess</span><h2>Sebarkan hal baik.</h2><p>Gunakan ruang ini untuk apresiasi dan pesan positif.</p></div></div>
+<div class="mf-hub">
+<div class="mf-actions">
+<button class="mf-action-card" id="showMfCompose" type="button"><span class="mf-action-icon">✉</span><b>Kirim pesan</b><small>Tulis pesan positif untuk warga sekolah</small></button>
+<button class="mf-action-card" id="showMfFeed" type="button"><span class="mf-action-icon">♡</span><b>Lihat pesan</b><small>Baca pesan yang sudah dibagikan</small></button>
+</div>
+<div class="panel mf-compose-view" id="mfComposeView" hidden>
+<button class="mf-back" id="mfBackFromCompose" type="button">← Kembali</button>
+<h3>Kirim menfess</h3><p class="panel-sub">Bagikan pesan baik dan lagu yang ingin kamu sertakan.</p>
+<form id="menfessForm">
+<div class="field"><label for="mfName">Nama tampilan</label><input id="mfName" maxlength="30" placeholder="Anonim / Nama panggilan"></div>
+<div class="field" style="margin-top:13px"><label for="mfMessage">Pesan kamu</label><textarea id="mfMessage" minlength="5" maxlength="240" required placeholder="Tulis apresiasi atau pesan positif..."></textarea></div>
+<div class="field" style="margin-top:13px"><label for="mfSpotify">Link Spotify (opsional)</label><input id="mfSpotify" type="url" placeholder="https://open.spotify.com/track/..."><small class="hint">Tempel tautan lagu Spotify. Pemutar lagu akan ditampilkan bersama pesan.</small></div>
+<button class="btn primary" type="submit" style="margin-top:15px;width:100%">Kirim pesan ♡</button>
+</form><div class="notice">Mohon jaga etika. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi.</div>
+</div>
+<div class="mf-feed-view" id="mfFeedView" hidden><div class="feed-heading"><button class="mf-back" id="mfBackFromFeed" type="button">← Kembali</button><h3>Pesan dari warga sekolah</h3></div><div class="adminbar"><input class="searchbox" id="mfSearch" placeholder="Cari pesan..."></div><div class="postlist" id="postList"></div></div>
+</div></div></section>
+<section class="content page-view" data-page="osis" id="osis"><div class="wrap"><div class="sectionhead"><div><span class="eyebrow">Ruang Pengurus</span><h2>Ringkasan aspirasi.</h2><p>Area pengurus untuk meninjau kiriman dari Firestore.</p></div></div>
+<div class="panel" id="osisLoginPanel">
+<form id="osisLoginForm" class="formgrid" style="max-width:520px">
+<div class="field full"><label for="osisEmail">Email OSIS</label><input id="osisEmail" type="email" autocomplete="username" placeholder="osis@sekolah.sch.id" required></div>
+<div class="field full"><label for="osisPassword">Password</label><input id="osisPassword" type="password" autocomplete="current-password" required></div>
+<div class="field full"><button class="btn primary" id="osisLoginButton" type="submit">Login Pengurus →</button></div>
+<p class="hint field full" id="osisLoginMessage" role="alert">Masuk menggunakan akun email dan password yang sudah terdaftar di Firebase Authentication.</p>
+</form></div>
+<div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><div id="adminList"></div><div class="notice">Data aspirasi dan menfess diambil dari Firestore. Pastikan Firestore Rules sudah dipasang sesuai petunjuk.</div></div></div></section>
+</main>
+<section class="content page-view" data-page="tutorial" id="tutorial" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Tutorial singkat</h3><p class="panel-sub">Pilih menu Aspirasi untuk mengirim saran, lalu simpan kode tiket untuk melacak statusnya.</p><a class="btn secondary" href="#aspirasi">Mulai kirim aspirasi →</a></div></div></section>
+<section class="content page-view" data-page="keterangan" id="keterangan" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Keterangan</h3><p class="panel-sub">Savastalk adalah ruang penyampaian aspirasi dan pesan positif siswa.</p></div></div></section>
+<section class="content page-view" data-page="perjanjian" id="perjanjian" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Perjanjian penggunaan</h3><p class="panel-sub">Gunakan bahasa yang sopan. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi orang lain.</p></div></div></section>
+<footer><div class="wrap foot"><div><b>Savastalk</b><br>Suara siswa, aksi bersama.</div><div>Platform Aspirasi OSIS · SMPN 141 Jakarta<br>© <span id="year"></span> Savastalk</div></div></footer>
+<div class="toast" id="toast"></div>
+
+
+
+
+
+
+
+
+
+  <script src="app.js" defer></script>
+  <script type="module" src="firebase.js"></script>
+</body></html>

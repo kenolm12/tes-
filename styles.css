@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 :root{--bg:#f5f8f5;--surface:#fff;--surface2:#edf4ef;--ink:#172b22;--muted:#68786f;--line:#dfe9e1;--green:#08734d;--green2:#0d9665;--green-soft:#e4f4eb;--gold:#d9a441;--shadow:0 18px 55px rgba(20,55,38,.09);--radius:24px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',sans-serif;line-height:1.6;transition:.25s}body.dark{--bg:#101813;--surface:#18241d;--surface2:#202e25;--ink:#edf5ef;--muted:#a8b8ad;--line:#2b3b30;--green:#69d6a2;--green2:#43b982;--green-soft:#1d392b;--gold:#e8bd65;--shadow:0 18px 55px rgba(0,0,0,.25)}
@@ -21,6 +22,8 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 @media(max-width:560px){.wrap{width:min(100% - 28px,1120px)}.nav{height:66px}.brand{font-size:1rem}.brandmark{width:38px;height:38px}.navright .primary{display:none}.hero{padding:38px 0}.hero-grid{gap:28px}h1{letter-spacing:-1.7px}.lead{font-size:.98rem}.hero-actions .btn{flex:1}.statgrid{gap:9px}.statbox{padding:14px}.statbox b{font-size:1.35rem}.featuregrid{grid-template-columns:1fr}.sectionhead{display:block}.sectionhead .btn{margin-top:15px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{padding:19px}.trackrow{flex-direction:column}.foot{display:block}.foot div+div{margin-top:12px}}
 #osisDashboard[hidden],#osisLoginPanel[hidden]{display:none!important}
 #osisLoginMessage{margin:0;color:var(--muted)}
+
+
 
 /* Savastalk: satu layar utama per fitur */
 .page-view{display:none!important;min-height:calc(100vh - 150px)}
@@ -46,6 +49,7 @@ body.single-view .hero.page-view{min-height:calc(100vh - 150px)}
 
 .page-back{display:inline-flex;margin:0 0 18px;color:var(--muted);font-weight:700;font-size:.9rem}
 @media(max-width:850px){.page-view{min-height:calc(100vh - 130px)}}
+
 
 /* First-visit community rules dialog */
 .rules-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:18px;background:rgba(8,20,13,.72);backdrop-filter:blur(7px)}
