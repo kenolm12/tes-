@@ -23,7 +23,7 @@ section.content{padding:64px 0}.sectionhead{display:flex;align-items:end;justify
 .notice{padding:15px 17px;border-radius:16px;background:#fff8e8;border:1px solid #f0d99e;color:#72551b;font-size:.84rem;margin-top:16px}body.dark .notice{background:#3b321e;border-color:#5c4b27;color:#f1d99c}
 footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)}.foot{display:flex;justify-content:space-between;gap:20px;align-items:center;color:var(--muted);font-size:.85rem}.foot b{color:var(--ink)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:13px;z-index:80;transition:.25s;box-shadow:var(--shadow)}.toast.show{opacity:1;transform:translate(-50%,0)}
-.mobilemenu{display:none}
+.menu-wrap{position:relative}.menu-trigger{width:44px;height:44px;border:1px solid var(--line);border-radius:15px;background:var(--surface);color:var(--ink);display:grid;place-items:center;font-size:1.25rem}.menu-pop{position:absolute;right:0;top:calc(100% + 12px);width:min(300px,calc(100vw - 32px));padding:9px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 55px rgba(20,55,38,.18);display:none;z-index:60}.menu-pop.open{display:block;animation:menuIn .16s ease-out}@keyframes menuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}.menu-item{width:100%;display:flex;align-items:center;gap:14px;padding:13px 14px;border:0;border-radius:13px;background:transparent;color:var(--ink);font:600 .94rem 'DM Sans';text-align:left}.menu-item:hover{background:var(--surface2)}.menu-item .mi{width:24px;text-align:center;color:var(--muted);font-size:1.05rem}.menu-sep{height:1px;background:var(--line);margin:7px 5px}.navright .primary{display:none}
 @media(max-width:850px){.navlinks{display:none}.hero-grid,.split,.menfess-layout{grid-template-columns:1fr}.hero{padding-top:48px}.hero-card{max-width:560px;transform:none}.statgrid{grid-template-columns:repeat(2,1fr)}.featuregrid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.wrap{width:min(100% - 28px,1120px)}.nav{height:66px}.brand{font-size:1rem}.brandmark{width:38px;height:38px}.navright .primary{display:none}.hero{padding:38px 0}.hero-grid{gap:28px}h1{letter-spacing:-1.7px}.lead{font-size:.98rem}.hero-actions .btn{flex:1}.statgrid{gap:9px}.statbox{padding:14px}.statbox b{font-size:1.35rem}.featuregrid{grid-template-columns:1fr}.sectionhead{display:block}.sectionhead .btn{margin-top:15px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{padding:19px}.trackrow{flex-direction:column}.foot{display:block}.foot div+div{margin-top:12px}}
 #osisDashboard[hidden],#osisLoginPanel[hidden]{display:none!important}
@@ -34,7 +34,14 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 <header><div class="wrap nav">
 <a class="brand" href="#home"><span class="brandmark">S</span><span>Savastalk<small>SUARA SISWA, AKSI BERSAMA</small></span></a>
 <nav class="navlinks"><a href="#fitur">Fitur</a><a href="#aspirasi">Kirim Aspirasi</a><a href="#lacak">Lacak Tiket</a><a href="#menfess">Menfess</a><a href="#osis">Ruang OSIS</a></nav>
-<div class="navright"><button class="iconbtn" id="themeBtn" aria-label="Ganti tema">☾</button><a class="btn primary" href="#aspirasi">Sampaikan Aspirasi ↗</a></div>
+<div class="navright"><div class="menu-wrap"><button class="menu-trigger" id="menuTrigger" aria-label="Buka menu" aria-expanded="false">⋮</button><div class="menu-pop" id="topMenu" role="menu">
+<button class="menu-item" type="button" data-target="#osis"><span class="mi">♙</span>Login OSIS</button>
+<button class="menu-item" type="button" data-target="#tutorial"><span class="mi">▣</span>Tutorial</button>
+<button class="menu-item" type="button" data-target="#keterangan"><span class="mi">ⓘ</span>Keterangan</button>
+<button class="menu-item" type="button" data-target="#fitur"><span class="mi">▦</span>Fitur</button>
+<button class="menu-item" type="button" data-target="#perjanjian"><span class="mi">▤</span>Perjanjian</button>
+<div class="menu-sep"></div><button class="menu-item" type="button" id="themeMenuBtn"><span class="mi">⚙</span>Setting · Ganti tema</button>
+</div></div><button class="iconbtn" id="themeBtn" aria-label="Ganti tema">☾</button></div>
 </div></header>
 <main id="home">
 <section class="hero"><div class="wrap hero-grid">
@@ -85,6 +92,9 @@ footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)
 </form></div>
 <div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><div id="adminList"></div><div class="notice">Catatan: login ini memakai Firebase Authentication. Data aspirasi pada tampilan rebuilt ini masih tersimpan lokal di browser, belum tersinkron ke Firestore.</div></div></div></section>
 </main>
+<section class="content" id="tutorial" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Tutorial singkat</h3><p class="panel-sub">Pilih menu Aspirasi untuk mengirim saran, lalu simpan kode tiket untuk melacak statusnya.</p><a class="btn secondary" href="#aspirasi">Mulai kirim aspirasi →</a></div></div></section>
+<section class="content" id="keterangan" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Keterangan</h3><p class="panel-sub">Savastalk adalah ruang penyampaian aspirasi dan pesan positif siswa.</p></div></div></section>
+<section class="content" id="perjanjian" style="padding-top:0"><div class="wrap"><div class="panel"><h3>Perjanjian penggunaan</h3><p class="panel-sub">Gunakan bahasa yang sopan. Jangan mengirim hinaan, perundungan, fitnah, atau informasi pribadi orang lain.</p></div></div></section>
 <footer><div class="wrap foot"><div><b>Savastalk</b><br>Suara siswa, aksi bersama.</div><div>Platform Aspirasi OSIS · SMPN 141 Jakarta<br>© <span id="year"></span> Savastalk</div></div></footer>
 <div class="toast" id="toast"></div>
 <script>
@@ -133,6 +143,11 @@ $('#exportBtn').addEventListener('click',()=>{
 });
 $('#themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('sava_theme',document.body.classList.contains('dark')?'dark':'light');$('#themeBtn').textContent=document.body.classList.contains('dark')?'☀':'☾'});
 if(localStorage.getItem('sava_theme')==='dark'){document.body.classList.add('dark');$('#themeBtn').textContent='☀'}
+const menuTrigger=$('#menuTrigger'),topMenu=$('#topMenu');
+menuTrigger.addEventListener('click',()=>{const open=topMenu.classList.toggle('open');menuTrigger.setAttribute('aria-expanded',String(open));});
+document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')){topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');}});
+topMenu.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelector(btn.dataset.target)?.scrollIntoView({behavior:'smooth'});topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');}));
+$('#themeMenuBtn').addEventListener('click',()=>{$('#themeBtn').click();topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');});
 $('#year').textContent=new Date().getFullYear();refresh();
 </script>
 
