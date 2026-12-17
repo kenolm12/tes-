@@ -45,20 +45,20 @@ const dateOf = value =>
 const normalizeAspirasi = d => ({
   id: d.id || d.code,
   code: d.code || d.id,
-  category: d.category || d.jenis || d.topik || 'Lainnya',
-  name: d.name || d.nama || 'Anonim',
-  title: d.title || d.judul || '',
-  message: d.message || d.pesan || '',
-  status: d.status || 'Baru',
-  response: d.response || d.tanggapan || '',
+  category: d.category || d.jenis || d.topik || "Lainnya",
+  name: d.name || d.nama || "Anonim",
+  title: d.title || d.judul || "",
+  message: d.message || d.pesan || "",
+  status: d.status || "Baru",
+  response: d.response || d.tanggapan || "",
   date: dateOf(d.createdAt || d.date)
 });
 
 const normalizeMenfess = d => ({
-  id: d.id || '',
-  name: d.name || d.from || 'Anonim',
-  message: d.message || d.msg || '',
-  spotifyUrl: d.spotifyUrl || '',
+  id: d.id || "",
+  name: d.name || d.from || "Anonim",
+  message: d.message || d.msg || "",
+  spotifyUrl: d.spotifyUrl || "",
   date: dateOf(d.createdAt || d.date)
 });
 
@@ -67,13 +67,13 @@ window.savaDB = {
 
   // ASPIRASI
   async addAspirasi(item) {
-    await setDoc(doc(db, 'aspirasi', item.code), {
+    await setDoc(doc(db, "aspirasi", item.code), {
       code: item.code,
       jenis: item.category,
       topik: item.category,
       judul: item.title,
       pesan: item.message,
-      status: 'Baru',
+      status: "Baru",
       createdAt: serverTimestamp(),
       nama: item.name,
       anonim: item.anonymous
@@ -81,23 +81,25 @@ window.savaDB = {
   },
 
   async getAspirasiByCode(code) {
-    const snap = await getDoc(doc(db, 'aspirasi', code));
+    const snap = await getDoc(doc(db, "aspirasi", code));
+
     return snap.exists()
-      ? normalizeAspirasi({...snap.data(), id: snap.id})
+      ? normalizeAspirasi({ ...snap.data(), id: snap.id })
       : null;
   },
 
   async loadAspirasi() {
     const snap = await getDocs(
-      query(collection(db, 'aspirasi'), orderBy('createdAt', 'desc'))
+      query(collection(db, "aspirasi"), orderBy("createdAt", "desc"))
     );
+
     return snap.docs.map(x =>
-      normalizeAspirasi({...x.data(), id: x.id})
+      normalizeAspirasi({ ...x.data(), id: x.id })
     );
   },
 
   async updateAspirasi(id, status, response) {
-    await updateDoc(doc(db, 'aspirasi', id), {
+    await updateDoc(doc(db, "aspirasi", id), {
       status,
       response: response.trim(),
       updatedAt: serverTimestamp()
@@ -105,27 +107,27 @@ window.savaDB = {
   },
 
   async deleteAspirasi(id) {
-    await deleteDoc(doc(db, 'aspirasi', id));
+    await deleteDoc(doc(db, "aspirasi", id));
   },
 
   // MENFESS
   async addMenfess(item) {
-    await addDoc(collection(db, 'menfess'), {
+    await addDoc(collection(db, "menfess"), {
       from: item.name,
-      to: 'Umum',
+      to: "Umum",
       msg: item.message,
-      spotifyUrl: item.spotifyUrl || '',
+      spotifyUrl: item.spotifyUrl || "",
       createdAt: serverTimestamp()
     });
   },
 
   async loadMenfess() {
     const snap = await getDocs(
-      query(collection(db, 'menfess'), orderBy('createdAt', 'desc'))
+      query(collection(db, "menfess"), orderBy("createdAt", "desc"))
     );
 
     window.cloudMenfessCache = snap.docs.map(x =>
-      normalizeMenfess({...x.data(), id: x.id})
+      normalizeMenfess({ ...x.data(), id: x.id })
     );
 
     return window.cloudMenfessCache;
@@ -137,12 +139,32 @@ window.savaDB = {
 
     if (
       !user ||
-      (user.email || '').toLowerCase() !== 'osismpk141@sch.id'
+      (user.email || "").toLowerCase() !== "osismpk141@sch.id"
     ) {
-      throw new Error('Hanya akun OSIS yang boleh menghapus Menfess.');
+      throw new Error("Hanya akun OSIS yang boleh menghapus Menfess.");
     }
 
-    await deleteDoc(doc(db, 'menfess', id));
+    await deleteDoc(doc(db, "menfess", id));
+  }
+};
+
+// AKSES AUTENTIKASI UNTUK WORKER LAPOR
+window.savaAuth = {
+  async getIdToken() {
+    const user = auth.currentUser;
+
+    if (
+      !user ||
+      (user.email || "").toLowerCase() !== "osismpk141@sch.id"
+    ) {
+      throw new Error("Silakan login menggunakan akun OSIS.");
+    }
+
+    return await user.getIdToken();
+  },
+
+  getCurrentUser() {
+    return auth.currentUser;
   }
 };
 
@@ -151,68 +173,68 @@ try {
   const posts = await window.savaDB.loadMenfess();
 
   window.dispatchEvent(
-    new CustomEvent('sava-menfess-loaded', {detail: posts})
+    new CustomEvent("sava-menfess-loaded", { detail: posts })
   );
-} catch(err) {
-  console.warn('Menfess Firestore belum dapat dibaca:', err);
+} catch (err) {
+  console.warn("Menfess Firestore belum dapat dibaca:", err);
 }
 
-window.addEventListener('sava-menfess-loaded', e => {
+window.addEventListener("sava-menfess-loaded", e => {
   window.cloudMenfessCache = e.detail;
-  document.dispatchEvent(new Event('sava-refresh-cloud'));
+  document.dispatchEvent(new Event("sava-refresh-cloud"));
 });
 
 // LOGIN OSIS
-const loginPanel = document.getElementById('osisLoginPanel');
-const dashboard = document.getElementById('osisDashboard');
-const loginForm = document.getElementById('osisLoginForm');
-const loginMessage = document.getElementById('osisLoginMessage');
-const loginButton = document.getElementById('osisLoginButton');
+const loginPanel = document.getElementById("osisLoginPanel");
+const dashboard = document.getElementById("osisDashboard");
+const loginForm = document.getElementById("osisLoginForm");
+const loginMessage = document.getElementById("osisLoginMessage");
+const loginButton = document.getElementById("osisLoginButton");
 
-loginForm.addEventListener('submit', async event => {
+loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   loginButton.disabled = true;
-  loginMessage.textContent = 'Sedang memverifikasi akun...';
+  loginMessage.textContent = "Sedang memverifikasi akun...";
 
   try {
-    const email = document.getElementById('osisEmail').value.trim();
-    const password = document.getElementById('osisPassword').value;
+    const email = document.getElementById("osisEmail").value.trim();
+    const password = document.getElementById("osisPassword").value;
 
     await signInWithEmailAndPassword(auth, email, password);
 
-    loginMessage.textContent = 'Login berhasil.';
+    loginMessage.textContent = "Login berhasil.";
     loginForm.reset();
 
-  } catch(error) {
+  } catch (error) {
     loginMessage.textContent =
-      'Login gagal. Periksa email dan password, lalu coba lagi.';
+      "Login gagal. Periksa email dan password, lalu coba lagi.";
   } finally {
     loginButton.disabled = false;
   }
 });
 
 // LOGOUT
-document.getElementById('osisLogoutBtn').addEventListener('click', async () => {
+document.getElementById("osisLogoutBtn").addEventListener("click", async () => {
   try {
     await signOut(auth);
   } catch {
     loginMessage.textContent =
-      'Gagal keluar. Periksa koneksi internet lalu coba lagi.';
+      "Gagal keluar. Periksa koneksi internet lalu coba lagi.";
   }
 });
 
 // STATUS LOGIN
 onAuthStateChanged(auth, async user => {
-  const allowedEmail = 'osismpk141@sch.id';
+  const allowedEmail = "osismpk141@sch.id";
 
   const isAuthorized =
     !!user &&
-    (user.email || '').toLowerCase() === allowedEmail;
+    (user.email || "").toLowerCase() === allowedEmail;
 
   window.dispatchEvent(
-    new CustomEvent('sava-osis-auth-changed', {
-      detail: {isAuthorized}
+    new CustomEvent("sava-osis-auth-changed", {
+      detail: { isAuthorized }
     })
   );
 
@@ -220,24 +242,25 @@ onAuthStateChanged(auth, async user => {
   dashboard.hidden = !isAuthorized;
 
   if (isAuthorized) {
-    document.getElementById('osisSignedInAs').textContent =
-      'Login sebagai ' + user.email;
+    document.getElementById("osisSignedInAs").textContent =
+      "Login sebagai " + user.email;
 
     try {
       const rows = await window.savaDB.loadAspirasi();
 
       window.dispatchEvent(
-        new CustomEvent('sava-aspirasi-loaded', {detail: rows})
+        new CustomEvent("sava-aspirasi-loaded", { detail: rows })
       );
 
-    } catch(err) {
+    } catch (err) {
       loginMessage.textContent =
-        'Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.';
+        "Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.";
     }
 
   } else if (user) {
     await signOut(auth);
+
     loginMessage.textContent =
-      'Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.';
+      "Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.";
   }
 });
