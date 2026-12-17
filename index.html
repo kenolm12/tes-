@@ -19,7 +19,7 @@ section.content{padding:64px 0}.sectionhead{display:flex;align-items:end;justify
 .split{display:grid;grid-template-columns:.8fr 1.2fr;gap:36px;align-items:start}.panel{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:26px;box-shadow:var(--shadow)}.panel h3{font:800 1.35rem Manrope;margin-bottom:8px}.panel-sub{color:var(--muted);font-size:.9rem;margin-bottom:22px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:flex;flex-direction:column;gap:7px}.field.full{grid-column:1/-1}.field label{font-size:.84rem;font-weight:700}.field input,.field select,.field textarea,.searchbox{width:100%;border:1px solid var(--line);border-radius:13px;padding:12px 14px;background:var(--bg);color:var(--ink);outline:none}.field textarea{min-height:120px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus,.searchbox:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}.hint{font-size:.76rem;color:var(--muted)}.checkrow{display:flex;gap:9px;align-items:flex-start;color:var(--muted);font-size:.83rem}.checkrow input{margin-top:5px;accent-color:var(--green)}.result{display:none;margin-top:18px;padding:17px;border-radius:16px;background:var(--green-soft);border:1px solid #8dcba7;color:var(--ink)}.ticket{font:800 1.4rem Manrope;color:var(--green);letter-spacing:1px}.result.show{display:block}
 .trackbox{background:var(--surface2);border-radius:22px;padding:22px;margin-bottom:15px}.trackrow{display:flex;gap:10px}.trackrow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:13px;background:var(--surface);padding:12px;color:var(--ink)}.trackresult{margin-top:13px;color:var(--muted);font-size:.88rem}.status{display:inline-block;padding:5px 10px;border-radius:999px;background:#fff0cf;color:#98630a;font-size:.75rem;font-weight:800}.status.done{background:var(--green-soft);color:var(--green)}
 .menfess-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:20px}.postlist{display:grid;gap:12px}.post{padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}.post-top{display:flex;justify-content:space-between;color:var(--muted);font-size:.77rem;margin-bottom:9px}.post p{margin:0}.posttag{font-size:.7rem;background:var(--surface2);padding:4px 8px;border-radius:99px}
-.adminbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}.adminbar input{flex:1;min-width:170px}.entry{padding:16px;border:1px solid var(--line);border-radius:16px;margin-top:10px;background:var(--surface)}.entry-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.entry p{color:var(--muted);margin:8px 0}.empty{padding:28px;text-align:center;color:var(--muted);background:var(--surface2);border-radius:16px}
+.adminbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}.adminbar input{flex:1;min-width:170px}.entry{padding:16px;border:1px solid var(--line);border-radius:16px;margin-top:10px;background:var(--surface)}.entry-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.entry p{color:var(--muted);margin:8px 0}.entry-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.entry-actions select,.entry-actions textarea{border:1px solid var(--line);border-radius:11px;padding:10px;background:var(--bg);color:var(--ink)}.entry-actions select{min-width:150px}.entry-actions textarea{width:100%;min-height:76px;resize:vertical}.entry-response{margin-top:12px;padding:12px;border-radius:12px;background:var(--green-soft);font-size:.88rem}.btn.danger{background:#fff0f0;color:#b42318;border:1px solid #f4caca}.empty{padding:28px;text-align:center;color:var(--muted);background:var(--surface2);border-radius:16px}
 .notice{padding:15px 17px;border-radius:16px;background:#fff8e8;border:1px solid #f0d99e;color:#72551b;font-size:.84rem;margin-top:16px}body.dark .notice{background:#3b321e;border-color:#5c4b27;color:#f1d99c}
 footer{padding:38px 0;border-top:1px solid var(--line);background:var(--surface)}.foot{display:flex;justify-content:space-between;gap:20px;align-items:center;color:var(--muted);font-size:.85rem}.foot b{color:var(--ink)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:13px;z-index:80;transition:.25s;box-shadow:var(--shadow)}.toast.show{opacity:1;transform:translate(-50%,0)}
@@ -128,7 +128,7 @@ async function track(){
  const code=$('#ticketInput').value.trim().toUpperCase(); if(!code)return;
  $('#trackResult').textContent='Sedang mencari tiket...';
  try { const item=await window.savaDB.getAspirasiByCode(code);
-  $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p><span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tiket tidak ditemukan.';
+  $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tiket tidak ditemukan.';
  } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Pastikan Firestore Rules mengizinkan pembacaan tiket berdasarkan kode.';}
 }
 $('#trackBtn').addEventListener('click',track);$('#ticketInput').addEventListener('keydown',e=>{if(e.key==='Enter')track()});
@@ -144,9 +144,24 @@ function renderMenfess(){
 }
 function renderAdmin(){
  const q=($('#adminSearch')?.value||'').toLowerCase(),items=cloudAspirations.filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
- $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
+ $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select><textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
 }
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);
+$('#adminList').addEventListener('click',async e=>{
+ const card=e.target.closest('.entry'); if(!card)return;
+ const id=card.dataset.docId;
+ if(e.target.closest('.save-entry')){
+  const btn=e.target.closest('.save-entry');btn.disabled=true;
+  try{await window.savaDB.updateAspirasi(id,card.querySelector('.admin-status').value,card.querySelector('.admin-response').value);const row=cloudAspirations.find(x=>(x.id||x.code)===id);if(row){row.status=card.querySelector('.admin-status').value;row.response=card.querySelector('.admin-response').value.trim();}renderAdmin();toast('Tanggapan dan status berhasil disimpan.');}
+  catch(err){toast('Gagal menyimpan. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
+ }
+ if(e.target.closest('.delete-entry')){
+  if(!confirm('Yakin ingin menghapus aspirasi ini secara permanen?'))return;
+  const btn=e.target.closest('.delete-entry');btn.disabled=true;
+  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);refresh();toast('Aspirasi berhasil dihapus dari Firestore.');}
+  catch(err){toast('Gagal menghapus. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
+ }
+});
 $('#exportBtn').addEventListener('click',()=>{
  const rows=cloudAspirations;if(!rows.length){toast('Belum ada data untuk diekspor.');return}
  const cols=['code','date','category','name','title','message','status'];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
@@ -167,7 +182,7 @@ $('#year').textContent=new Date().getFullYear();refresh();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Konfigurasi Firebase project Savastalk yang sudah dipakai pada versi sebelumnya.
 const firebaseConfig = {
@@ -182,14 +197,16 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
-const normalizeAspirasi = d => ({code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',date:dateOf(d.createdAt||d.date)});
+const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',date:dateOf(d.createdAt||d.date)});
 const normalizeMenfess = d => ({name:d.name||d.from||'Anonim',message:d.message||d.msg||'',date:dateOf(d.createdAt||d.date)});
 window.savaDB = {
  async addAspirasi(item){ await setDoc(doc(db,'aspirasi',item.code), {code:item.code,jenis:item.category,topik:item.category,judul:item.title,pesan:item.message,status:'Baru',createdAt:serverTimestamp(),nama:item.name,anonim:item.anonymous}); },
  async getAspirasiByCode(code){ const snap=await getDoc(doc(db,'aspirasi',code)); return snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null; },
  async addMenfess(item){ await addDoc(collection(db,'menfess'), {from:item.name,to:'Umum',msg:item.message,createdAt:serverTimestamp()}); },
  async loadMenfess(){ const snap=await getDocs(query(collection(db,'menfess'),orderBy('createdAt','desc'))); window.cloudMenfessCache=snap.docs.map(x=>normalizeMenfess(x.data())); return window.cloudMenfessCache; },
- async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); }
+ async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); },
+ async updateAspirasi(id,status,response){ await updateDoc(doc(db,'aspirasi',id),{status,response:response.trim(),updatedAt:serverTimestamp()}); },
+ async deleteAspirasi(id){ await deleteDoc(doc(db,'aspirasi',id)); }
 };
 try { const posts=await window.savaDB.loadMenfess(); window.dispatchEvent(new CustomEvent('sava-menfess-loaded',{detail:posts})); } catch(err) { console.warn('Menfess Firestore belum dapat dibaca:',err); }
 window.addEventListener('sava-menfess-loaded',e=>{ window.cloudMenfessCache=e.detail; document.dispatchEvent(new Event('sava-refresh-cloud')); });
