@@ -64,14 +64,96 @@ $('#menfessForm').addEventListener('submit',async e=>{
  } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi anda');}
  finally{button.disabled=false;}
 });
-function renderMenfess(){
- const q=($('#mfSearch')?.value||'').toLowerCase(),items=cloudMenfess.filter(x=>(x.message+x.name).toLowerCase().includes(q));
- $('#postList').innerHTML=items.length?items.map(x=>{
-  const spotify=spotifyTrackUrl(x.spotifyUrl||'');
-  const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}</article>`;
- }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
+
+let isOsis = false;
+
+window.addEventListener('sava-osis-auth-changed', e => {
+  isOsis = !!e.detail?.isAuthorized;
+  renderMenfess();
+});
+
+function renderMenfess() {
+  const q = ($('#mfSearch')?.value || '').toLowerCase();
+
+  const items = cloudMenfess.filter(x =>
+    (x.message + x.name).toLowerCase().includes(q)
+  );
+
+  $('#postList').innerHTML = items.length
+    ? items.map(x => {
+        const spotify = spotifyTrackUrl(x.spotifyUrl || '');
+
+        const player = spotify
+          ? `<iframe class="mf-spotify"
+              src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}"
+              title="Pemutar Spotify"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"></iframe>
+             <a class="mf-track-link"
+              href="${escapeHTML(spotify.url)}"
+              target="_blank" rel="noopener noreferrer">
+              Buka lagu di Spotify ↗
+             </a>`
+          : '';
+
+        const deleteButton = isOsis
+          ? `<button class="btn danger delete-menfess"
+               type="button" data-id="${escapeHTML(x.id)}">
+               Hapus Menfess
+             </button>`
+          : '';
+
+        return `<article class="post">
+          <div class="post-top">
+            <b>${escapeHTML(x.name)}</b>
+            <span>
+              ${new Date(x.date).toLocaleDateString('id-ID')}
+              · <span class="posttag">Pesan positif</span>
+            </span>
+          </div>
+
+          <p>${escapeHTML(x.message)}</p>
+          ${player}
+          ${deleteButton}
+        </article>`;
+      }).join('')
+    : '<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
+
+// EVENT HAPUS MENFESS
+$('#postList').addEventListener('click', async e => {
+  const button = e.target.closest('.delete-menfess');
+
+  if (!button) return;
+
+  if (!isOsis) {
+    toast('Hanya pengurus OSIS yang bisa menghapus Menfess.');
+    return;
+  }
+
+  const id = button.dataset.id;
+  if (!id) return;
+
+  if (!confirm('Yakin ingin menghapus Menfess ini secara permanen?')) {
+    return;
+  }
+
+  button.disabled = true;
+
+  try {
+    await window.savaDB.deleteMenfess(id);
+
+    cloudMenfess = cloudMenfess.filter(x => x.id !== id);
+    window.cloudMenfessCache = cloudMenfess;
+
+    renderMenfess();
+    toast('Menfess berhasil dihapus.');
+
+  } catch(err) {
+    button.disabled = false;
+    toast('Gagal menghapus Menfess. Periksa koneksi dan Firestore Rules.');
+  }
+});
 function renderAdmin(){
  const q=($('#adminSearch')?.value||'').toLowerCase(),items=cloudAspirations.filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
  $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select><textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
