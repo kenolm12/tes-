@@ -5,18 +5,37 @@ const save=(key,val)=>localStorage.setItem(key,JSON.stringify(val));
 let cloudAspirations=[]; let cloudMenfess=[];
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
-function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const bytes=crypto.getRandomValues(new Uint8Array(12));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
+function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const bytes=crypto.getRandomValues(new Uint8Array(4));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
 function refresh(){
  const a=cloudAspirations,m=cloudMenfess;
  ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
  ['#heroMenfess','#statMenfess'].forEach(s=>$(s).textContent=m.length);
  renderAdmin();renderMenfess();
 }
+const aspAnon=$('#aspAnon'), aspName=$('#aspName');
+aspAnon.addEventListener('change',()=>{
+  if(aspAnon.checked){
+    aspName.value='Anonim';
+    aspName.readOnly=true;
+    aspName.classList.add('is-anonymous');
+  }else{
+    aspName.value='';
+    aspName.readOnly=false;
+    aspName.classList.remove('is-anonymous');
+    aspName.focus();
+  }
+});
+$('#aspirationForm').addEventListener('reset',()=>{
+  requestAnimationFrame(()=>{
+    aspName.readOnly=false;
+    aspName.classList.remove('is-anonymous');
+  });
+});
 $('#aspirationForm').addEventListener('submit',async e=>{
  e.preventDefault(); const button=e.target.querySelector('button[type=submit]'); button.disabled=true;
  try {
   const anonymous=$('#aspAnon').checked;
-  const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Tidak disebutkan'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
+  const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Anonim'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); cloudAspirations.unshift(item);
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi dari perangkat mana pun.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
@@ -41,11 +60,59 @@ function spotifyTrackUrl(raw){
   return m?{id:m[1],url:u.href}:null;
  }catch{return null;}
 }
+let mfViewChange=0;
 function showMfView(which){
- $('#mfComposeView').hidden=which!=='compose';
- $('#mfFeedView').hidden=which!=='feed';
- $('.mf-actions').hidden=!!which;
- if(which==='feed') renderMenfess();
+ const views=[['compose',$('#mfComposeView')],['feed',$('#mfFeedView')],['home',$('.mf-actions')]];
+ const target=which||'home', token=++mfViewChange;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const current=views.find(([,el])=>!el.hidden);
+ if(current && current[0]===target) return;
+ const reveal=()=>{
+   if(token!==mfViewChange)return;
+   views.forEach(([name,el])=>{
+     el.classList.remove('mf-enter','mf-exit');
+     el.hidden=name!==target;
+   });
+   if(target==='feed') renderMenfess();
+   const next=views.find(([name])=>name===target)?.[1];
+   if(next && !reduced){
+     void next.offsetWidth;
+     next.classList.add('mf-enter');
+     next.addEventListener('animationend',()=>next.classList.remove('mf-enter'),{once:true});
+   }
+ };
+ if(current && !reduced){
+   current[1].classList.add('mf-exit');
+   setTimeout(reveal,160);
+ } else reveal();
+}
+function showMenfessSuccess(){
+ const old=document.querySelector('.mf-success-overlay');
+ if(old) old.remove();
+ const overlay=document.createElement('div');
+ overlay.className='mf-success-overlay';
+ overlay.innerHTML=`<div class="mf-success-box" role="dialog" aria-modal="true" aria-labelledby="mfSuccessTitle" tabindex="-1">
+ <div class="mf-success-icon" aria-hidden="true">✓</div>
+ <h3 id="mfSuccessTitle">Pesan berhasil dikirim!</h3>
+ <p>Menfess kamu sudah terkirim. Terima kasih sudah menyebarkan hal baik!</p>
+ <button type="button" class="btn primary mf-success-close">Oke, lanjut</button></div>`;
+ const previous=document.activeElement;
+ document.body.appendChild(overlay);
+ document.body.classList.add('mf-success-open');
+ const close=()=>{
+   if(overlay.classList.contains('closing'))return;
+   overlay.classList.add('closing');
+   document.removeEventListener('keydown',onKey);
+   setTimeout(()=>{overlay.remove();document.body.classList.remove('mf-success-open');previous?.focus({preventScroll:true});},220);
+ };
+ const onKey=e=>{
+   if(e.key==='Escape')close();
+   if(e.key==='Tab'){e.preventDefault();overlay.querySelector('button').focus();}
+ };
+ overlay.querySelector('button').addEventListener('click',close);
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ document.addEventListener('keydown',onKey);
+ overlay.querySelector('button').focus({preventScroll:true});
 }
 $('#showMfCompose').addEventListener('click',()=>showMfView('compose'));
 $('#showMfFeed').addEventListener('click',()=>showMfView('feed'));
@@ -60,7 +127,7 @@ $('#menfessForm').addEventListener('submit',async e=>{
   const item={name:$('#mfName').value.trim()||'Anonim',message:$('#mfMessage').value.trim(),spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
   if(!window.savaDB) throw new Error('Firebase belum siap.');
   await window.savaDB.addMenfess(item);
-  cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');toast('Menfess berhasil dikirim.');
+  cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
  } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi dan Firestore Rules.');}
  finally{button.disabled=false;}
 });
@@ -76,6 +143,42 @@ function renderAdmin(){
  const q=($('#adminSearch')?.value||'').toLowerCase(),items=cloudAspirations.filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
  $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select><textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
 }
+
+// Expand an individual Menfess card; clicking the backdrop closes it.
+function closeMenfessCard(){
+ const overlay=document.querySelector('.mf-card-overlay');
+ if(!overlay)return;
+ overlay.classList.remove('open');
+ document.body.classList.remove('mf-card-open');
+ setTimeout(()=>overlay.remove(),190);
+}
+$('#postList').addEventListener('click',e=>{
+ const card=e.target.closest('.post');
+ if(!card || e.target.closest('a,button,input,textarea,select,iframe'))return;
+ if(document.querySelector('.mf-card-overlay'))return;
+ const overlay=document.createElement('div');
+ overlay.className='mf-card-overlay';
+ overlay.setAttribute('role','presentation');
+ const expanded=card.cloneNode(true);
+ expanded.classList.add('post-expanded');
+ expanded.setAttribute('role','dialog');
+ expanded.setAttribute('aria-modal','true');
+ expanded.setAttribute('aria-label','Detail pesan Menfess');
+ expanded.setAttribute('tabindex','-1');
+ overlay.appendChild(expanded);
+ overlay.addEventListener('click',event=>{
+  if(event.target===overlay)closeMenfessCard();
+ });
+ expanded.addEventListener('click',event=>event.stopPropagation());
+ document.body.appendChild(overlay);
+ document.body.classList.add('mf-card-open');
+ requestAnimationFrame(()=>overlay.classList.add('open'));
+ expanded.focus({preventScroll:true});
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && document.querySelector('.mf-card-overlay'))closeMenfessCard();
+});
+
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);
 $('#adminList').addEventListener('click',async e=>{
  const card=e.target.closest('.entry'); if(!card)return;
@@ -100,9 +203,32 @@ $('#exportBtn').addEventListener('click',()=>{
 $('#themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('sava_theme',document.body.classList.contains('dark')?'dark':'light');$('#themeBtn').textContent=document.body.classList.contains('dark')?'☀':'☾'});
 if(localStorage.getItem('sava_theme')==='dark'){document.body.classList.add('dark');$('#themeBtn').textContent='☀'}
 const menuTrigger=$('#menuTrigger'),topMenu=$('#topMenu');
-document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')){topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');}});
-topMenu.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelector(btn.dataset.target)?.scrollIntoView({behavior:'smooth'});topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');}));
-$('#themeMenuBtn').addEventListener('click',()=>{$('#themeBtn').click();topMenu.classList.remove('open');menuTrigger.setAttribute('aria-expanded','false');});
+function setMenuOpen(open){
+  topMenu.classList.toggle('open',open);
+  menuTrigger.setAttribute('aria-expanded',String(open));
+}
+// Toggle menu from the three-dot button.
+menuTrigger.addEventListener('click',e=>{
+  e.stopPropagation();
+  setMenuOpen(!topMenu.classList.contains('open'));
+});
+// Close when the user clicks anywhere outside the menu.
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.menu-wrap')) setMenuOpen(false);
+});
+// Close after choosing a menu destination.
+topMenu.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelector(btn.dataset.target)?.scrollIntoView({behavior:'smooth'});
+  setMenuOpen(false);
+}));
+// Theme control remains available through the moon button in the header.
+// Keyboard accessibility.
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && topMenu.classList.contains('open')){
+    setMenuOpen(false);
+    menuTrigger.focus();
+  }
+});
 window.addEventListener('sava-menfess-loaded',e=>{cloudMenfess=e.detail;refresh();});
 window.addEventListener('sava-aspirasi-loaded',e=>{cloudAspirations=e.detail;refresh();});
 $('#year').textContent=new Date().getFullYear();refresh();
@@ -111,18 +237,28 @@ $('#year').textContent=new Date().getFullYear();refresh();
 
 (function(){
   document.body.classList.add('single-view');
-  const pageIds=['home','fitur','aspirasi','lacak','menfess','osis','tutorial','keterangan','perjanjian'];
+  const pageIds=['home','fitur','aspirasi','lacak','menfess','osis','tutorial','keterangan','peraturan'];
   const views=[...document.querySelectorAll('.page-view')];
   function showPage(id, updateHash=true){
     if(!pageIds.includes(id)) id='home';
     views.forEach(v=>v.classList.toggle('active-view',v.dataset.page===id));
-    document.querySelectorAll('[data-page-link]').forEach(a=>{
+    const nav=document.querySelector('.navlinks');
+    document.querySelectorAll('.navlinks [data-page-link]').forEach(a=>{
       if(a.dataset.pageLink===id) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
+    // Move one shared glass pill instead of animating each navigation item.
+    if(nav){
+      const active=nav.querySelector('[aria-current="page"]');
+      if(active){
+        const navBox=nav.getBoundingClientRect(), itemBox=active.getBoundingClientRect();
+        nav.style.setProperty('--nav-pill-x',`${itemBox.left-navBox.left+nav.scrollLeft}px`);
+        nav.style.setProperty('--nav-pill-w',`${itemBox.width}px`);
+      }
+    }
     if(updateHash && location.hash !== '#'+id) history.replaceState(null,'','#'+id);
     document.getElementById('topMenu')?.classList.remove('open');
     document.getElementById('menuTrigger')?.setAttribute('aria-expanded','false');
-    window.scrollTo({top:0,behavior:'smooth'});
+    if(window.scrollY>0) window.scrollTo({top:0,behavior:'instant'});
   }
   document.addEventListener('click',e=>{
     const pageLink=e.target.closest('[data-page-link]');
