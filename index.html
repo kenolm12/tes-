@@ -127,6 +127,22 @@
 
 
 
+  <script>
+(function () {
+  const overlay = document.getElementById('rulesOverlay');
+  const button = document.getElementById('acceptRules');
+  if (!overlay || !button) return;
+  let accepted = false;
+  try { accepted = localStorage.getItem('sava_rules_accepted_v1') === 'yes'; } catch (_) {}
+  overlay.hidden = accepted;
+  document.body.classList.toggle('rules-open', !accepted);
+  button.addEventListener('click', function () {
+    overlay.hidden = true;
+    document.body.classList.remove('rules-open');
+    try { localStorage.setItem('sava_rules_accepted_v1', 'yes'); } catch (_) {}
+  });
+})();
+</script>
   <script src="app.js" defer></script>
   <script type="module" src="firebase.js"></script>
 </body></html>

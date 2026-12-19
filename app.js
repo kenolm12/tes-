@@ -277,18 +277,3 @@ $('#year').textContent=new Date().getFullYear();refresh();
 
 
 
-// First visit: require acknowledgement of the community rules.
-(function initCommunityRules(){
-  const overlay=document.getElementById('rulesOverlay');
-  const accept=document.getElementById('acceptRules');
-  if(!overlay || !accept) return;
-  const accepted=localStorage.getItem('sava_rules_accepted_v1')==='yes';
-  overlay.hidden=accepted;
-  document.body.classList.toggle('rules-open',!accepted);
-  accept.addEventListener('click',()=>{
-    localStorage.setItem('sava_rules_accepted_v1','yes');
-    overlay.hidden=true;
-    document.body.classList.remove('rules-open');
-    document.getElementById('home')?.focus({preventScroll:true});
-  });
-})();
