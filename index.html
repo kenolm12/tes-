@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d6b4b">
 <title>Savastalk — Platform Aspirasi OSIS</title>
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <header><div class="wrap nav">
@@ -34,7 +34,7 @@
       <li><b>Pahami batas privasi.</b> Jangan menuliskan hal yang tidak ingin dibaca oleh pengelola website atau pihak yang berwenang.</li>
     </ol>
     <p class="rules-note">Dengan melanjutkan, kamu menyatakan sudah membaca dan bersedia mengikuti aturan di atas.</p>
-    <button type="button" class="btn primary rules-accept" id="acceptRules">Saya Mengerti &amp; Setuju</button>
+    <button type="button" class="btn primary rules-accept" id="acceptRules" onclick="document.getElementById('rulesOverlay').hidden=true;document.getElementById('rulesOverlay').style.setProperty('display','none','important');document.body.classList.remove('rules-open');try{localStorage.setItem('sava_rules_accepted_v1','yes')}catch(e){}">Saya Mengerti &amp; Setuju</button>
   </div>
 </div>
 <main id="home">
@@ -129,20 +129,22 @@
 
   <script>
 (function () {
-  const overlay = document.getElementById('rulesOverlay');
-  const button = document.getElementById('acceptRules');
+  var overlay = document.getElementById('rulesOverlay');
+  var button = document.getElementById('acceptRules');
   if (!overlay || !button) return;
-  let accepted = false;
-  try { accepted = localStorage.getItem('sava_rules_accepted_v1') === 'yes'; } catch (_) {}
-  overlay.hidden = accepted;
-  document.body.classList.toggle('rules-open', !accepted);
-  button.addEventListener('click', function () {
+  function acceptRules() {
     overlay.hidden = true;
+    overlay.style.setProperty('display', 'none', 'important');
     document.body.classList.remove('rules-open');
-    try { localStorage.setItem('sava_rules_accepted_v1', 'yes'); } catch (_) {}
-  });
+    try { localStorage.setItem('sava_rules_accepted_v1', 'yes'); } catch (e) {}
+  }
+  button.onclick = acceptRules;
+  var accepted = false;
+  try { accepted = localStorage.getItem('sava_rules_accepted_v1') === 'yes'; } catch (e) {}
+  if (accepted) acceptRules();
+  else document.body.classList.add('rules-open');
 })();
 </script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=4" defer></script>
   <script type="module" src="firebase.js"></script>
 </body></html>
