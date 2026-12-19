@@ -34,7 +34,7 @@
       <li><b>Pahami batas privasi.</b> Jangan menuliskan hal yang tidak ingin dibaca oleh pengelola website atau pihak yang berwenang.</li>
     </ol>
     <p class="rules-note">Dengan melanjutkan, kamu menyatakan sudah membaca dan bersedia mengikuti aturan di atas.</p>
-    <button type="button" class="btn primary rules-accept" id="acceptRules" onclick="document.getElementById('rulesOverlay').hidden=true;document.getElementById('rulesOverlay').style.setProperty('display','none','important');document.body.classList.remove('rules-open');try{localStorage.setItem('sava_rules_accepted_v1','yes')}catch(e){}">Saya Mengerti &amp; Setuju</button>
+    <button type="button" class="btn primary rules-accept" id="acceptRules">Saya Mengerti &amp; Setuju</button>
   </div>
 </div>
 <main id="home">
@@ -111,7 +111,7 @@
 <div class="field full"><button class="btn primary" id="osisLoginButton" type="submit">Login Pengurus →</button></div>
 <p class="hint field full" id="osisLoginMessage" role="alert">Masuk menggunakan akun email dan password yang sudah terdaftar di Firebase Authentication.</p>
 </form></div>
-<div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><div id="adminList"></div><div class="notice">Data aspirasi dan menfess diambil dari Firestore. Pastikan Firestore Rules sudah dipasang sesuai petunjuk.</div></div></div></section>
+<div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><h3>Aspirasi masuk</h3><div id="adminList"></div><h3>Kelola Menfess</h3><div id="adminMenfessList"></div><div class="notice">Data aspirasi dan menfess diambil dari Firestore. Pastikan Firestore Rules sudah dipasang sesuai petunjuk.</div></div></div></section>
 </main>
 <section class="content page-view" data-page="tutorial" id="tutorial" style="padding-top:0"><div class="wrap"><div class="panel"><span class="eyebrow">Panduan penggunaan</span><h3>Tutorial Savastalk</h3><p class="panel-sub">Ikuti langkah-langkah berikut untuk menggunakan fitur Savastalk.</p><ol class="guide-list"><li><b>Buka menu Aspirasi.</b> Pilih halaman Aspirasi dari navigasi utama untuk menyampaikan ide, saran, kritik membangun, atau kendala di sekolah.</li><li><b>Isi formulir aspirasi.</b> Pilih kategori, tulis judul, lalu jelaskan aspirasi dengan bahasa yang jelas dan sopan.</li><li><b>Pilih identitas pengiriman.</b> Isi nama panggilan jika ingin, atau centang opsi anonim agar nama tidak ditampilkan pada catatan aspirasi.</li><li><b>Kirim aspirasi.</b> Tekan tombol kirim dan tunggu pemberitahuan bahwa aspirasi berhasil dikirim.</li><li><b>Simpan kode tiket.</b> Setelah berhasil, kode tiket akan ditampilkan. Simpan kode tersebut agar kamu bisa mengecek laporan kembali.</li><li><b>Lacak perkembangan laporan.</b> Buka menu Lacak Pesan, masukkan kode tiket, lalu tekan tombol Lacak tiket untuk melihat status dan tanggapan OSIS.</li><li><b>Gunakan Menfess secara positif.</b> Buka menu Menfess untuk mengirim apresiasi atau pesan baik, maupun membaca pesan yang telah dibagikan.</li></ol><a class="btn secondary" href="#aspirasi">Mulai kirim aspirasi →</a></div></div></section>
 <section class="content page-view" data-page="keterangan" id="keterangan" style="padding-top:0"><div class="wrap"><div class="panel"><span class="eyebrow">Mengenal platform</span><h3>Tentang Savastalk</h3><p class="panel-sub">Savastalk merupakan platform aspirasi dan komunikasi positif yang ditujukan bagi siswa SMPN 141 Jakarta. Platform ini menjadi ruang bagi siswa untuk menyampaikan ide, saran, kritik yang membangun, maupun kendala yang mereka temui di lingkungan sekolah. Savastalk dibuat agar suara siswa dapat disampaikan dengan lebih mudah, tertata, dan nyaman. Tujuan utamanya adalah membantu membangun komunikasi dua arah antara siswa dan OSIS. Melalui fitur aspirasi, siswa dapat mengirim masukan dan memperoleh kode tiket untuk memantau perkembangan laporannya. Fitur Menfess berfungsi sebagai tempat berbagi apresiasi, dukungan, dan pesan positif kepada warga sekolah. Informasi status serta tanggapan laporan membantu siswa mengetahui tindak lanjut yang diberikan. Dengan demikian, Savastalk diharapkan mendorong partisipasi siswa dan ikut menciptakan lingkungan sekolah yang lebih terbuka, peduli, dan baik.</p></div></div></section>
@@ -129,22 +129,20 @@
 
   <script>
 (function () {
-  var overlay = document.getElementById('rulesOverlay');
-  var button = document.getElementById('acceptRules');
+  const overlay = document.getElementById('rulesOverlay');
+  const button = document.getElementById('acceptRules');
   if (!overlay || !button) return;
-  function acceptRules() {
+  let accepted = false;
+  try { accepted = localStorage.getItem('sava_rules_accepted_v1') === 'yes'; } catch (_) {}
+  overlay.hidden = accepted;
+  document.body.classList.toggle('rules-open', !accepted);
+  button.addEventListener('click', function () {
     overlay.hidden = true;
-    overlay.style.setProperty('display', 'none', 'important');
     document.body.classList.remove('rules-open');
-    try { localStorage.setItem('sava_rules_accepted_v1', 'yes'); } catch (e) {}
-  }
-  button.onclick = acceptRules;
-  var accepted = false;
-  try { accepted = localStorage.getItem('sava_rules_accepted_v1') === 'yes'; } catch (e) {}
-  if (accepted) acceptRules();
-  else document.body.classList.add('rules-open');
+    try { localStorage.setItem('sava_rules_accepted_v1', 'yes'); } catch (_) {}
+  });
 })();
 </script>
   <script src="app.js?v=4" defer></script>
-  <script type="module" src="firebase.js"></script>
+  <script type="module" src="firebase.js?v=4"></script>
 </body></html>

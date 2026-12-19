@@ -10,7 +10,7 @@ function refresh(){
  const a=cloudAspirations,m=cloudMenfess;
  ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
  ['#heroMenfess','#statMenfess'].forEach(s=>$(s).textContent=m.length);
- renderAdmin();renderMenfess();
+ renderAdmin();renderMenfess();renderAdminMenfess();
 }
 const aspAnon=$('#aspAnon'), aspName=$('#aspName');
 aspAnon.addEventListener('change',()=>{
@@ -189,7 +189,7 @@ $('#adminList').addEventListener('click',async e=>{
   catch(err){toast('Gagal menyimpan. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
  }
  if(e.target.closest('.delete-entry')){
-  if(!confirm('Yakin ingin menghapus aspirasi ini secara permanen?'))return;
+  if(!await confirmDelete('aspirasi'))return;
   const btn=e.target.closest('.delete-entry');btn.disabled=true;
   try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);refresh();toast('Aspirasi berhasil dihapus dari Firestore.');}
   catch(err){toast('Gagal menghapus. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
@@ -200,8 +200,8 @@ $('#exportBtn').addEventListener('click',()=>{
  const cols=['code','date','category','name','title','message','status'];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='savastalk-aspirasi.csv';a.click();URL.revokeObjectURL(url);toast('File CSV berhasil disiapkan.');
 });
-$('#themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('sava_theme',document.body.classList.contains('dark')?'dark':'light');$('#themeBtn').textContent=document.body.classList.contains('dark')?'☀':'☾'});
-if(localStorage.getItem('sava_theme')==='dark'){document.body.classList.add('dark');$('#themeBtn').textContent='☀'}
+$('#themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');try { localStorage.setItem('sava_theme',document.body.classList.contains('dark')?'dark':'light'); } catch (_) {}$('#themeBtn').textContent=document.body.classList.contains('dark')?'☀':'☾'});
+try { if(localStorage.getItem('sava_theme')==='dark'){document.body.classList.add('dark');$('#themeBtn').textContent='☀'} } catch (_) {}
 const menuTrigger=$('#menuTrigger'),topMenu=$('#topMenu');
 function setMenuOpen(open){
   topMenu.classList.toggle('open',open);
@@ -258,7 +258,7 @@ $('#year').textContent=new Date().getFullYear();refresh();
     if(updateHash && location.hash !== '#'+id) history.replaceState(null,'','#'+id);
     document.getElementById('topMenu')?.classList.remove('open');
     document.getElementById('menuTrigger')?.setAttribute('aria-expanded','false');
-    if(window.scrollY>0) window.scrollTo({top:0,behavior:'instant'});
+    if(window.scrollY>0) window.scrollTo(0,0);
   }
   document.addEventListener('click',e=>{
     const pageLink=e.target.closest('[data-page-link]');
@@ -277,3 +277,52 @@ $('#year').textContent=new Date().getFullYear();refresh();
 
 
 
+
+// Dashboard moderation: only shown inside the authenticated OSIS dashboard.
+function renderAdminMenfess(){
+ const list=document.getElementById('adminMenfessList');
+ if(!list)return;
+ list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)}</b><span class="status">Menfess</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
+}
+let deleteDialogOpen=false;
+function confirmDelete(kind){
+ if(deleteDialogOpen)return Promise.resolve(false);
+ deleteDialogOpen=true;
+ return new Promise(resolve=>{
+  const previous=document.activeElement;
+  const overlay=document.createElement('div');
+  overlay.className='delete-overlay';
+  overlay.innerHTML=`<div class="delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc"><div class="delete-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg></div><h2 id="delete-title">Hapus ${kind}?</h2><p id="delete-desc">Pesan ini akan dihapus secara permanen dan tidak dapat dikembalikan.</p><div class="delete-actions"><button type="button" class="delete-cancel">Batal</button><button type="button" class="delete-confirm">Ya, hapus</button></div></div>`;
+  const cancel=overlay.querySelector('.delete-cancel'),ok=overlay.querySelector('.delete-confirm');
+  let closed=false;
+  function finish(value){
+   if(closed)return;closed=true;
+   document.removeEventListener('keydown',key);
+   overlay.classList.remove('visible');
+   setTimeout(()=>{overlay.remove();deleteDialogOpen=false;previous?.focus?.();resolve(value);},180);
+  }
+  function key(e){
+   if(e.key==='Escape'){e.preventDefault();finish(false);}
+   if(e.key==='Tab'){e.preventDefault();(document.activeElement===cancel?ok:cancel).focus();}
+  }
+  cancel.addEventListener('click',()=>finish(false));
+  ok.addEventListener('click',()=>finish(true));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)finish(false);});
+  document.addEventListener('keydown',key);
+  document.body.appendChild(overlay);
+  requestAnimationFrame(()=>overlay.classList.add('visible'));
+  cancel.focus();
+ });
+}
+document.getElementById('adminMenfessList')?.addEventListener('click',async e=>{
+ const btn=e.target.closest('.delete-mf');if(!btn)return;
+ const id=btn.closest('[data-mf-id]')?.dataset.mfId;if(!id)return;
+ if(!await confirmDelete('menfess'))return;
+ btn.disabled=true;
+ try{
+  await window.savaDB.deleteMenfess(id);
+  cloudMenfess=cloudMenfess.filter(x=>x.id!==id);
+  window.cloudMenfessCache=cloudMenfess;
+  refresh();toast('Menfess berhasil dihapus.');
+ }catch(err){btn.disabled=false;toast('Gagal menghapus menfess. Periksa koneksi dan Firestore Rules.');}
+});

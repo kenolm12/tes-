@@ -25,7 +25,8 @@ window.savaDB = {
  async loadMenfess(){ const snap=await getDocs(query(collection(db,'menfess'),orderBy('createdAt','desc'))); window.cloudMenfessCache=snap.docs.map(x=>normalizeMenfess({...x.data(),id:x.id})); return window.cloudMenfessCache; },
  async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); },
  async updateAspirasi(id,status,response){ await updateDoc(doc(db,'aspirasi',id),{status,response:response.trim(),updatedAt:serverTimestamp()}); },
- async deleteAspirasi(id){ await deleteDoc(doc(db,'aspirasi',id)); }
+ async deleteAspirasi(id){ await deleteDoc(doc(db,'aspirasi',id)); },
+ async deleteMenfess(id){ await deleteDoc(doc(db,'menfess',id)); }
 };
 try { const posts=await window.savaDB.loadMenfess(); window.dispatchEvent(new CustomEvent('sava-menfess-loaded',{detail:posts})); } catch(err) { console.warn('Menfess Firestore belum dapat dibaca:',err); }
 window.addEventListener('sava-menfess-loaded',e=>{ window.cloudMenfessCache=e.detail; document.dispatchEvent(new Event('sava-refresh-cloud')); });

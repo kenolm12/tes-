@@ -342,3 +342,19 @@ body.mf-success-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  .page-view.active-view,.mf-enter,.mf-exit,.mf-success-overlay,.mf-success-box,.mf-success-icon,.mf-success-overlay.closing,.mf-success-overlay.closing .mf-success-box{animation:none!important;filter:none!important}
 }
+
+/* Custom moderation confirmation */
+.delete-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(10,24,25,.62);opacity:0;transition:opacity .18s ease;backdrop-filter:blur(5px)}
+.delete-overlay.visible{opacity:1}
+.delete-dialog{box-sizing:border-box;width:min(100%,390px);padding:26px;border-radius:24px;background:var(--delete-bg,#fff);color:var(--delete-fg,#172b29);box-shadow:0 24px 70px #0004;transform:translateY(14px) scale(.97);transition:transform .2s ease;border:1px solid #8883}
+.delete-overlay.visible .delete-dialog{transform:translateY(0) scale(1)}
+.delete-symbol{width:52px;height:52px;display:grid;place-items:center;border-radius:16px;background:#ef44441c;color:#dc2626}
+.delete-symbol svg{width:25px;height:25px}
+.delete-dialog h2{font-size:23px;margin:16px 0 8px;color:inherit}
+.delete-dialog p{font-size:15px;line-height:1.5;margin:0 0 22px;color:inherit;opacity:.8}
+.delete-actions{display:flex;gap:10px;justify-content:flex-end}
+.delete-actions button{border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer}
+.delete-cancel{background:#8882;color:inherit}
+.delete-confirm{background:#dc2626;color:white}
+@media(prefers-color-scheme:dark){.delete-dialog{--delete-bg:#202b2a;--delete-fg:#f1f5f4}}
+@media(prefers-reduced-motion:reduce){.delete-overlay,.delete-dialog{transition:none}}
