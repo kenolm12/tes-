@@ -3,6 +3,12 @@ const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
 const save=(key,val)=>localStorage.setItem(key,JSON.stringify(val));
 let cloudAspirations=[]; let cloudMenfess=[];
+const activeAspirasiWatchers=new Map();
+const NOTIFY_CODES_KEY='sava_notify_ticket_codes_v1';
+const getNotifyCodes=()=>{try{return JSON.parse(localStorage.getItem(NOTIFY_CODES_KEY)||'[]')}catch{return []}};
+const saveNotifyCode=code=>{const codes=getNotifyCodes();if(!codes.includes(code)){codes.push(code);localStorage.setItem(NOTIFY_CODES_KEY,JSON.stringify(codes));}};
+function notifyResponse(item){if(!item?.notifyOnResponse||!item.response||!('Notification' in window)||Notification.permission!=='granted')return;const key='sava_notified_'+item.code+'_'+item.response;if(localStorage.getItem(key))return;new Notification('Aspirasi kamu telah ditanggapi OSIS',{body:`${item.title}: ${item.response}`,tag:item.code});localStorage.setItem(key,'yes');}
+function watchAspirasi(){ /* Notifikasi berjalan melalui Firebase Cloud Messaging, termasuk saat situs ditutup. */ }
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
 function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const bytes=crypto.getRandomValues(new Uint8Array(4));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
@@ -35,21 +41,29 @@ $('#aspirationForm').addEventListener('submit',async e=>{
  e.preventDefault(); const button=e.target.querySelector('button[type=submit]'); button.disabled=true;
  try {
   const anonymous=$('#aspAnon').checked;
-  const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Anonim'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
+  const wantsNotification=$('#aspNotify').checked;
+   if(wantsNotification&&('Notification' in window)&&Notification.permission==='default'){const permission=await Notification.requestPermission();if(permission!=='granted')toast('Izin notifikasi tidak diberikan. Aspirasi tetap bisa dikirim.');}
+   const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Anonim'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru',notifyOnResponse:wantsNotification&&('Notification' in window)&&Notification.permission==='granted'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); cloudAspirations.unshift(item);
-  $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi dari perangkat mana pun.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
+   let pushEnabled=false;
+   if(item.notifyOnResponse){
+    try { pushEnabled=!!(await window.savaPush?.registerTicket(item.code)); }
+    catch(pushError){ console.warn('FCM registration failed:',pushError); }
+    if(!pushEnabled){ try{await window.savaDB.setAspirasiNotify(item.code,false);}catch(_){} }
+   }
+  $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi dari perangkat mana pun.${pushEnabled?' Notifikasi push aktif; pemberitahuan tetap dapat masuk saat website ditutup.':(item.notifyOnResponse?' Notifikasi belum aktif di perangkat ini. Periksa izin notifikasi dan konfigurasi FCM.':'')}</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
-  e.target.reset();refresh();toast('Aspirasi berhasil terkirim.');
- } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan coba lagi.')); }
+  e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
+ } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
  finally {button.disabled=false;}
 });
 async function track(){
  const code=$('#ticketInput').value.trim().toUpperCase(); if(!code)return;
  $('#trackResult').textContent='Sedang mencari tiket...';
  try { const item=await window.savaDB.getAspirasiByCode(code);
-  $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tiket tidak ditemukan.';
- } catch(err){$('#trackResult').textContent='Tidak dapat melacak tiket.';}
+   $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}${item.notifyOnResponse?' · Notifikasi tanggapan aktif':''}</span></div>`:'Kode tiket tidak ditemukan.';
+ } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Pastikan Firestore Rules mengizinkan pembacaan tiket berdasarkan kode.';}
 }
 $('#trackBtn').addEventListener('click',track);$('#ticketInput').addEventListener('keydown',e=>{if(e.key==='Enter')track()});
 function spotifyTrackUrl(raw){
@@ -128,7 +142,7 @@ $('#menfessForm').addEventListener('submit',async e=>{
   if(!window.savaDB) throw new Error('Firebase belum siap.');
   await window.savaDB.addMenfess(item);
   cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
- } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi.');}
+ } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi dan Firestore Rules.');}
  finally{button.disabled=false;}
 });
 function renderMenfess(){
@@ -180,6 +194,8 @@ document.addEventListener('keydown',e=>{
 });
 
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);
+// Pulihkan pemantauan tiket yang pernah memilih notifikasi pada browser ini.
+// FCM mengirim notifikasi dari server; browser tidak perlu membuka listener Firestore.
 $('#adminList').addEventListener('click',async e=>{
  const card=e.target.closest('.entry'); if(!card)return;
  const id=card.dataset.docId;

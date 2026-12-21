@@ -1,7 +1,8 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getMessaging, getToken, isSupported, onMessage } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js";
 
 // Konfigurasi Firebase project Savastalk yang sudah dipakai pada versi sebelumnya.
 const firebaseConfig = {
@@ -15,12 +16,16 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+// GANTI dengan Web Push certificate key (VAPID public key) dari Firebase Console > Project settings > Cloud Messaging.
+const VAPID_PUBLIC_KEY = "PASTE_VAPID_PUBLIC_KEY_HERE";
 const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
-const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',date:dateOf(d.createdAt||d.date)});
+const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',date:dateOf(d.createdAt||d.date),notifyOnResponse:!!d.notifyOnResponse});
 const normalizeMenfess = d => ({id:d.id||'',name:d.name||d.from||'Anonim',message:d.message||d.msg||'',spotifyUrl:d.spotifyUrl||'',date:dateOf(d.createdAt||d.date)});
 window.savaDB = {
- async addAspirasi(item){ await setDoc(doc(db,'aspirasi',item.code), {code:item.code,jenis:item.category,topik:item.category,judul:item.title,pesan:item.message,status:'Baru',createdAt:serverTimestamp(),nama:item.name,anonim:item.anonymous}); },
+ async addAspirasi(item){ await setDoc(doc(db,'aspirasi',item.code), {code:item.code,jenis:item.category,topik:item.category,judul:item.title,pesan:item.message,status:'Baru',createdAt:serverTimestamp(),nama:item.name,anonim:item.anonymous,notifyOnResponse:!!item.notifyOnResponse}); },
+ async setAspirasiNotify(code,enabled){ await updateDoc(doc(db,'aspirasi',code),{notifyOnResponse:!!enabled}); },
  async getAspirasiByCode(code){ const snap=await getDoc(doc(db,'aspirasi',code)); return snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null; },
+ subscribeAspirasi(code,callback,onError){ return onSnapshot(doc(db,'aspirasi',code),snap=>callback(snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null),onError); },
  async addMenfess(item){ await addDoc(collection(db,'menfess'), {from:item.name,to:'Umum',msg:item.message,spotifyUrl:item.spotifyUrl||'',createdAt:serverTimestamp()}); },
  async loadMenfess(){ const snap=await getDocs(query(collection(db,'menfess'),orderBy('createdAt','desc'))); window.cloudMenfessCache=snap.docs.map(x=>normalizeMenfess({...x.data(),id:x.id})); return window.cloudMenfessCache; },
  async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); },
@@ -28,6 +33,7 @@ window.savaDB = {
  async deleteAspirasi(id){ await deleteDoc(doc(db,'aspirasi',id)); },
  async deleteMenfess(id){ await deleteDoc(doc(db,'menfess',id)); }
 };
+window.dispatchEvent(new Event('sava-db-ready'));
 try { const posts=await window.savaDB.loadMenfess(); window.dispatchEvent(new CustomEvent('sava-menfess-loaded',{detail:posts})); } catch(err) { console.warn('Menfess Firestore belum dapat dibaca:',err); }
 window.addEventListener('sava-menfess-loaded',e=>{ window.cloudMenfessCache=e.detail; document.dispatchEvent(new Event('sava-refresh-cloud')); });
 const loginPanel = document.getElementById('osisLoginPanel');
@@ -72,3 +78,26 @@ onAuthStateChanged(auth, async (user) => {
     loginMessage.textContent = 'Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.';
   }
 });
+
+// Firebase Cloud Messaging: push token diikat ke kode tiket, bukan identitas siswa.
+window.savaPush = {
+ async registerTicket(code){
+  if(!('Notification' in window) || !('serviceWorker' in navigator)) throw new Error('Browser tidak mendukung push notification.');
+  if(!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes('PASTE_')) throw new Error('VAPID public key belum dipasang.');
+  if(!(await isSupported())) throw new Error('Firebase Messaging tidak didukung browser ini.');
+  let permission=Notification.permission;
+  if(permission==='default') permission=await Notification.requestPermission();
+  if(permission!=='granted') throw new Error('Izin notifikasi tidak diberikan.');
+  const registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+  const messaging=getMessaging(app);
+  const token=await getToken(messaging,{vapidKey:VAPID_PUBLIC_KEY,serviceWorkerRegistration:registration});
+  if(!token) throw new Error('Token push tidak berhasil dibuat.');
+  await setDoc(doc(db,'pushTokens',code),{token,code,createdAt:serverTimestamp()});
+  onMessage(messaging,payload=>{
+   const title=payload.notification?.title || 'Savastalk';
+   const body=payload.notification?.body || 'Aspirasi kamu mendapat tanggapan dari OSIS.';
+   registration.showNotification(title,{body,icon:'./icon-192.png',badge:'./icon-192.png',data:{url:location.origin+location.pathname+'#lacak'}});
+  });
+  return true;
+ }
+};
