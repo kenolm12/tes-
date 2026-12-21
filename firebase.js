@@ -17,7 +17,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 // GANTI dengan Web Push certificate key (VAPID public key) dari Firebase Console > Project settings > Cloud Messaging.
-const VAPID_PUBLIC_KEY = "PASTE_VAPID_PUBLIC_KEY_HERE";
+const VAPID_PUBLIC_KEY = "BJFEX653blMxPaCghNNW_6sECvfn8KCZHGXUttVnKLW-Ji5XWgmTlUbV87bID5Yppi_0KrF35HodxhY1nbRN3Z4";
 const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
 const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',date:dateOf(d.createdAt||d.date),notifyOnResponse:!!d.notifyOnResponse});
 const normalizeMenfess = d => ({id:d.id||'',name:d.name||d.from||'Anonim',message:d.message||d.msg||'',spotifyUrl:d.spotifyUrl||'',date:dateOf(d.createdAt||d.date)});
