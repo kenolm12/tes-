@@ -289,23 +289,88 @@ body.dark .navlinks::before{
  .navlinks{padding:4px;border-radius:22px}
 }
 
-/* Hero illustration removed: keep the mobile layout focused on the content. */
-.hero-art{display:none!important}
+/* Smooth cinematic transitions — Savastalk */
+[hidden]{display:none!important}
+.mf-actions:not([hidden]),.mf-compose-view:not([hidden]),.mf-feed-view:not([hidden]){transform-origin:50% 20%}
+.mf-enter{animation:mfViewIn .42s cubic-bezier(.16,1,.3,1) both}
+.mf-exit{animation:mfViewOut .16s ease-in both;pointer-events:none}
+@keyframes mfViewIn{
+ from{opacity:0;transform:translate3d(0,18px,0) scale(.97);filter:blur(5px)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@keyframes mfViewOut{
+ from{opacity:1;transform:translate3d(0,0,0) scale(1)}
+ to{opacity:0;transform:translate3d(0,-8px,0) scale(.985)}
+}
+.page-view.active-view{
+ animation:cinematicPageIn .48s cubic-bezier(.16,1,.3,1) both!important;
+ transform-origin:50% 12%;
+}
+@keyframes cinematicPageIn{
+ from{opacity:0;transform:translate3d(0,18px,0) scale(.985);filter:blur(5px)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+body.mf-success-open{overflow:hidden}
+.mf-success-overlay{
+ position:fixed;inset:0;z-index:1200;display:grid;place-items:center;
+ padding:20px;background:rgba(8,20,13,.48);
+ backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%);
+ animation:mfBackdropIn .28s ease both;
+}
+.mf-success-box{
+ width:min(100%,390px);padding:32px 24px;text-align:center;
+ background:var(--glass-strong);color:var(--ink);
+ border:1px solid var(--glass-border);border-radius:28px;
+ box-shadow:0 25px 80px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.6);
+ backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+ animation:mfSuccessIn .48s cubic-bezier(.16,1,.3,1) both;
+}
+.mf-success-icon{
+ width:64px;height:64px;margin:0 auto 18px;border-radius:50%;
+ display:grid;place-items:center;background:var(--green-soft);color:var(--green);
+ font-size:32px;font-weight:800;animation:mfIconPop .55s cubic-bezier(.16,1,.3,1) both;
+}
+.mf-success-box h3{font:800 1.4rem Manrope,sans-serif;margin:0 0 8px}
+.mf-success-box p{color:var(--muted);margin:0 0 20px}
+.mf-success-overlay.closing{animation:mfBackdropOut .22s ease both;pointer-events:none}
+.mf-success-overlay.closing .mf-success-box{animation:mfSuccessOut .22s ease both}
+@keyframes mfBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes mfBackdropOut{from{opacity:1}to{opacity:0}}
+@keyframes mfSuccessIn{from{opacity:0;transform:translateY(24px) scale(.88);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes mfSuccessOut{to{opacity:0;transform:translateY(12px) scale(.94)}}
+@keyframes mfIconPop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ .page-view.active-view,.mf-enter,.mf-exit,.mf-success-overlay,.mf-success-box,.mf-success-icon,.mf-success-overlay.closing,.mf-success-overlay.closing .mf-success-box{animation:none!important;filter:none!important}
+}
 
-/* Refined notification preference */
-.notify-choice{display:flex;align-items:center;gap:13px;width:100%;padding:16px 17px;border:1px solid var(--line);border-radius:18px;background:var(--surface);cursor:pointer;transition:border-color .2s ease,background .2s ease,box-shadow .2s ease;position:relative;box-sizing:border-box}
-.notify-choice:hover{border-color:rgba(13,107,75,.38);background:var(--green-soft)}
-.notify-choice input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.notify-icon{width:43px;height:43px;flex:0 0 43px;border-radius:14px;display:grid;place-items:center;background:var(--green-soft);color:var(--green)}
-.notify-icon svg{width:22px;height:22px}
-.notify-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
-.notify-copy b{font-size:.94rem;line-height:1.4;color:var(--text,var(--ink))}
-.notify-copy small{font-size:.8rem;line-height:1.5;color:var(--muted);font-weight:500}
-.notify-copy em{font-size:.7rem;line-height:1.4;color:var(--green);font-style:normal;font-weight:700;margin-top:2px}
-.notify-switch{width:43px;height:25px;flex:0 0 43px;border-radius:99px;background:#cbd5d0;position:relative;transition:background .2s ease}
-.notify-switch:after{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:white;box-shadow:0 1px 4px #0002;transition:transform .2s ease}
-.notify-choice:has(input:checked){border-color:var(--green);background:var(--green-soft);box-shadow:0 0 0 3px rgba(13,107,75,.07)}
-.notify-choice:has(input:checked) .notify-switch{background:var(--green)}
-.notify-choice:has(input:checked) .notify-switch:after{transform:translateX(18px)}
-.notify-choice:focus-within{outline:3px solid rgba(13,107,75,.16);outline-offset:2px}
-@media(max-width:560px){.notify-choice{padding:14px;gap:11px;border-radius:16px}.notify-icon{width:39px;height:39px;flex-basis:39px}.notify-copy b{font-size:.88rem}.notify-copy small{font-size:.76rem}.notify-copy em{font-size:.67rem}.notify-switch{width:39px;flex-basis:39px}.notify-switch:after{width:19px;height:19px}.notify-choice:has(input:checked) .notify-switch:after{transform:translateX(14px)}}
+/* Custom moderation confirmation */
+.delete-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(10,24,25,.62);opacity:0;transition:opacity .18s ease;backdrop-filter:blur(5px)}
+.delete-overlay.visible{opacity:1}
+.delete-dialog{box-sizing:border-box;width:min(100%,390px);padding:26px;border-radius:24px;background:var(--delete-bg,#fff);color:var(--delete-fg,#172b29);box-shadow:0 24px 70px #0004;transform:translateY(14px) scale(.97);transition:transform .2s ease;border:1px solid #8883}
+.delete-overlay.visible .delete-dialog{transform:translateY(0) scale(1)}
+.delete-symbol{width:52px;height:52px;display:grid;place-items:center;border-radius:16px;background:#ef44441c;color:#dc2626}
+.delete-symbol svg{width:25px;height:25px}
+.delete-dialog h2{font-size:23px;margin:16px 0 8px;color:inherit}
+.delete-dialog p{font-size:15px;line-height:1.5;margin:0 0 22px;color:inherit;opacity:.8}
+.delete-actions{display:flex;gap:10px;justify-content:flex-end}
+.delete-actions button{border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer}
+.delete-cancel{background:#8882;color:inherit}
+.delete-confirm{background:#dc2626;color:white}
+@media(prefers-color-scheme:dark){.delete-dialog{--delete-bg:#202b2a;--delete-fg:#f1f5f4}}
+@media(prefers-reduced-motion:reduce){.delete-overlay,.delete-dialog{transition:none}}
+
+/* Savastalk SVG upgrade */
+.sava-icon{display:block;width:1.35em;height:1.35em;flex:none}
+.feature-icon .sava-icon,.mf-action-icon .sava-icon,.activity-icon .sava-icon{width:25px;height:25px}
+.avatars .sava-icon{width:15px;height:15px;color:var(--green)}
+.hero-grid{isolation:isolate}
+.hero-art{position:absolute;z-index:-1;pointer-events:none;width:clamp(230px,38vw,470px);aspect-ratio:1;right:-6%;top:50%;transform:translateY(-50%);color:var(--green);opacity:.48}
+.hero-art svg{width:100%;height:100%;animation:savaOrbit 45s linear infinite}
+@keyframes savaOrbit{to{transform:rotate(360deg)}}
+.feature-icon,.mf-action-icon,.activity-icon{transition:transform .25s ease,background .25s ease}
+@media(hover:hover){.feature:hover .feature-icon,.mf-action-card:hover .mf-action-icon{transform:rotate(-7deg) scale(1.08)}}
+.feature,.mf-action-card{position:relative;overflow:hidden}
+.feature::after,.mf-action-card::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,var(--green2),var(--gold));transform:scaleX(0);transform-origin:left;transition:transform .25s ease;pointer-events:none}
+.feature:hover::after,.mf-action-card:hover::after,.mf-action-card:focus-visible::after{transform:scaleX(1)}
+@media(max-width:850px){.hero-art{right:-8%;top:auto;bottom:0;transform:none;opacity:.28}}
+@media(prefers-reduced-motion:reduce){.hero-art svg{animation:none!important}.feature-icon,.mf-action-icon,.activity-icon,.feature::after,.mf-action-card::after{transition:none!important}}
