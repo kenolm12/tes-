@@ -472,7 +472,7 @@ function openTrackedTicket(code){
  if(input){input.value=c;track();}
 }
 function renderNotifications(){
- const badge=$('#notifBadge'),listEl=$('#notifList'),readAllBtn=$('#notifReadAll');
+ const badge=$('#notifBadge'),listEl=$('#notifList'),readAllBtn=$('#notifReadAll'),clearAllBtn=$('#notifClearAll');
  const permBar=$('#notifPermBar'),summary=$('#notifWatchSummary');
  if(!badge || !listEl)return;
  const notifs=getNotifications(),watched=getWatchedTickets();
@@ -480,12 +480,13 @@ function renderNotifications(){
  badge.hidden=unread===0;
  badge.textContent=unread>9?'9+':String(unread);
  if(readAllBtn) readAllBtn.hidden=unread===0;
+ if(clearAllBtn) clearAllBtn.hidden=notifs.length===0;
  if(permBar) permBar.hidden=!('Notification' in window && Notification.permission==='default');
  if(summary) summary.textContent=`${watched.length} tiket dipantau`;
  listEl.innerHTML=notifs.length?notifs.map(n=>{
   const time=new Date(n.createdAt).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const msg=n.response?`Tanggapan: ${n.response}`:`Status diperbarui menjadi ${n.status}.`;
-  return `<button type="button" class="notif-item${n.read?'':' unread'}" data-notif-id="${escapeHTML(n.id)}" data-code="${escapeHTML(n.code)}"><div class="notif-item-top"><span>${escapeHTML(n.code)} · ${escapeHTML(n.status)}</span><span>${escapeHTML(time)}</span></div><div class="notif-item-title">${n.read?'':'<span class="notif-dot" aria-hidden="true"></span>'}<span>${escapeHTML(n.title)}</span></div><div class="notif-item-msg">${escapeHTML(msg)}</div></button>`;
+  return `<div class="notif-row"><button type="button" class="notif-item${n.read?'':' unread'}" data-notif-id="${escapeHTML(n.id)}" data-code="${escapeHTML(n.code)}"><div class="notif-item-top"><span>${escapeHTML(n.code)} · ${escapeHTML(n.status)}</span><span>${escapeHTML(time)}</span></div><div class="notif-item-title">${n.read?'':'<span class="notif-dot" aria-hidden="true"></span>'}<span>${escapeHTML(n.title)}</span></div><div class="notif-item-msg">${escapeHTML(msg)}</div></button><button type="button" class="notif-del" data-del-id="${escapeHTML(n.id)}" aria-label="Hapus notifikasi" title="Hapus notifikasi">×</button></div>`;
  }).join(''):'<div class="notif-empty">Belum ada notifikasi. Kirim aspirasi atau pantau kode tiket untuk mendapat kabar saat OSIS menanggapi.</div>';
 }
 async function checkWatchedTickets({manual=false}={}){
@@ -526,6 +527,11 @@ $('#notifReadAll')?.addEventListener('click',()=>{
  saveNotifications(getNotifications().map(n=>({...n,read:true})));
  renderNotifications();
 });
+$('#notifClearAll')?.addEventListener('click',()=>{
+ saveNotifications([]);
+ renderNotifications();
+ toast('Semua notifikasi dihapus.');
+});
 $('#notifPermBtn')?.addEventListener('click',async()=>{
  if(!('Notification' in window))return;
  const perm=await Notification.requestPermission();
@@ -539,6 +545,14 @@ $('#notifPermBtn')?.addEventListener('click',async()=>{
 });
 $('#notifRefreshBtn')?.addEventListener('click',()=>checkWatchedTickets({manual:true}));
 $('#notifList')?.addEventListener('click',e=>{
+ const delBtn=e.target.closest('.notif-del');
+ if(delBtn){
+  e.stopPropagation();
+  const delId=delBtn.dataset.delId;
+  saveNotifications(getNotifications().filter(n=>n.id!==delId));
+  renderNotifications();
+  return;
+ }
  const item=e.target.closest('.notif-item'); if(!item)return;
  const id=item.dataset.notifId,code=item.dataset.code;
  saveNotifications(getNotifications().map(n=>n.id===id?{...n,read:true}:n));

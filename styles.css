@@ -395,8 +395,13 @@ body.mf-success-open{overflow:hidden}
 }
 .notif-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px 10px;border-bottom:1px solid var(--line)}
 .notif-head b{font:800 .98rem Manrope,sans-serif}
+.notif-head-actions{display:flex;align-items:center;gap:4px}
 .notif-link-btn{border:0;background:transparent;color:var(--green);font:700 .78rem 'DM Sans',sans-serif;padding:4px 6px;border-radius:8px}
 .notif-link-btn:hover{background:var(--green-soft)}
+.notif-clear-btn{color:#dc2626}
+.notif-clear-btn:hover{background:#fff0f0}
+body.dark .notif-clear-btn{color:#fca5a5}
+body.dark .notif-clear-btn:hover{background:rgba(220,38,38,.18)}
 .notif-perm{
  display:flex;align-items:center;justify-content:space-between;gap:10px;
  margin:10px 0 4px;padding:10px 12px;border-radius:14px;
@@ -404,12 +409,19 @@ body.mf-success-open{overflow:hidden}
 }
 .notif-perm-btn{padding:6px 11px;font-size:.75rem;border-radius:10px;white-space:nowrap}
 .notif-list{max-height:320px;overflow-y:auto;display:grid;gap:8px;padding:10px 0}
+.notif-row{position:relative}
 .notif-item{
- width:100%;text-align:left;border:1px solid var(--line);border-radius:15px;padding:11px 12px;
+ width:100%;text-align:left;border:1px solid var(--line);border-radius:15px;padding:11px 36px 11px 12px;
  background:var(--surface);color:var(--ink);display:grid;gap:5px;transition:transform .16s ease,border-color .16s ease,background .16s ease;
 }
 .notif-item:hover{transform:translateY(-1px);border-color:var(--green)}
 .notif-item.unread{background:var(--green-soft);border-color:color-mix(in srgb,var(--green) 42%,var(--line))}
+.notif-del{
+ position:absolute;top:8px;right:8px;width:24px;height:24px;border:0;border-radius:8px;
+ background:transparent;color:var(--muted);font-size:1rem;line-height:1;display:grid;place-items:center;
+}
+.notif-del:hover{background:#fff0f0;color:#dc2626}
+body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 .notif-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.74rem;color:var(--muted)}
 .notif-item-title{font:700 .86rem 'DM Sans',sans-serif;color:var(--ink);display:flex;align-items:center;gap:6px}
 .notif-dot{width:7px;height:7px;border-radius:50%;background:#e11d48;flex:none}
