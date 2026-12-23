@@ -18,6 +18,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 // GANTI dengan Web Push certificate key (VAPID public key) dari Firebase Console > Project settings > Cloud Messaging.
 const VAPID_PUBLIC_KEY = "BJFEX653blMxPaCghNNW_6sECvfn8KCZHGXUttVnKLW-Ji5XWgmTlUbV87bID5Yppi_0KrF35HodxhY1nbRN3Z4";
+// Tempel URL Cloudflare Worker kamu di sini (misal: "https://savastalk-push.username.workers.dev").
+const PUSH_WORKER_URL = "https://savastalk-push.t89239005.workers.dev/";
 const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
 const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',date:dateOf(d.createdAt||d.date),notifyOnResponse:!!d.notifyOnResponse});
 const normalizeMenfess = d => ({id:d.id||'',name:d.name||d.from||'Anonim',message:d.message||d.msg||'',spotifyUrl:d.spotifyUrl||'',date:dateOf(d.createdAt||d.date)});
@@ -80,6 +82,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 // Firebase Cloud Messaging: push token diikat ke kode tiket, bukan identitas siswa.
+let onMessageBound = false;
 window.savaPush = {
  async registerTicket(code){
   if(!('Notification' in window) || !('serviceWorker' in navigator)) throw new Error('Browser tidak mendukung push notification.');
@@ -93,11 +96,32 @@ window.savaPush = {
   const token=await getToken(messaging,{vapidKey:VAPID_PUBLIC_KEY,serviceWorkerRegistration:registration});
   if(!token) throw new Error('Token push tidak berhasil dibuat.');
   await setDoc(doc(db,'pushTokens',code),{token,code,createdAt:serverTimestamp()});
-  onMessage(messaging,payload=>{
-   const title=payload.notification?.title || 'Savastalk';
-   const body=payload.notification?.body || 'Aspirasi kamu mendapat tanggapan dari OSIS.';
-   registration.showNotification(title,{body,icon:'./icon-192.png',badge:'./icon-192.png',data:{url:location.origin+location.pathname+'#lacak'}});
-  });
+  if(!onMessageBound){
+   onMessageBound=true;
+   onMessage(messaging,payload=>{
+    const data=payload.data||{};
+    const title=payload.notification?.title || data.title || 'Savastalk';
+    const body=payload.notification?.body || data.body || 'Aspirasi kamu mendapat tanggapan dari OSIS.';
+    const targetCode=data.code?`?code=${encodeURIComponent(data.code)}`:'';
+    registration.showNotification(title,{body,icon:'./assets/logo.png',badge:'./assets/logo.png',data:{url:location.origin+location.pathname+'#lacak'+targetCode}});
+   });
+  }
   return true;
+ },
+ async sendTicketNotification({code,title,status,response}){
+  if(!PUSH_WORKER_URL) return {skipped:true,reason:'PUSH_WORKER_URL belum diisi'};
+  const user=auth.currentUser;
+  if(!user) throw new Error('OSIS belum login.');
+  const idToken=await user.getIdToken();
+  const res=await fetch(PUSH_WORKER_URL,{
+   method:'POST',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},
+   body:JSON.stringify({code,title,status,response})
+  });
+  if(!res.ok){
+   const text=await res.text().catch(()=>'');
+   throw new Error(`Push worker error (${res.status}): ${text}`);
+  }
+  return res.json().catch(()=>({ok:true}));
  }
 };

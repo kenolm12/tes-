@@ -1,7 +1,7 @@
 
 const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
-const save=(key,val)=>localStorage.setItem(key,JSON.stringify(val));
+const save=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
 let cloudAspirations=[]; let cloudMenfess=[];
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
@@ -38,7 +38,8 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Anonim'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); cloudAspirations.unshift(item);
-  $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi dari perangkat mana pun.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
+  watchTicket(item);
+  $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi. Tiket ini otomatis dipantau untuk notifikasi tanggapan OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
   e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
  } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
@@ -48,7 +49,16 @@ async function track(){
  const code=$('#ticketInput').value.trim().toUpperCase(); if(!code)return;
  $('#trackResult').textContent='Sedang mencari tiket...';
  try { const item=await window.savaDB.getAspirasiByCode(code);
-  $('#trackResult').innerHTML=item?`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="status">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span></div>`:'Kode tiket tidak ditemukan.';
+  if(!item){$('#trackResult').textContent='Kode tiket tidak ditemukan.';return;}
+  syncTicketUpdate(item,{notify:false});
+  const watched=isTicketWatched(item.code);
+  const statusClass=item.status==='Selesai'?'status done':'status';
+  $('#trackResult').innerHTML=`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="${statusClass}">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span><div class="track-watch-row"><span class="hint">${watched?'Tiket ini sedang dipantau untuk notifikasi tanggapan OSIS.':'Pantau tiket ini untuk dapat notifikasi saat OSIS menanggapi.'}</span><button type="button" class="btn ${watched?'outline':'secondary'} watch-btn" id="trackWatchBtn">${watched?'✓ Sedang Dipantau':'🔔 Pantau Tanggapan'}</button></div></div>`;
+  $('#trackWatchBtn')?.addEventListener('click',()=>{
+   if(isTicketWatched(item.code)){unwatchTicket(item.code);toast('Pemantauan tiket dihentikan.');}
+   else{watchTicket(item);toast('Tiket dipantau! Kamu akan diberi tahu jika OSIS menanggapi.');}
+   track();
+  });
  } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Pastikan Firestore Rules mengizinkan pembacaan tiket berdasarkan kode.';}
 }
 $('#trackBtn').addEventListener('click',track);$('#ticketInput').addEventListener('keydown',e=>{if(e.key==='Enter')track()});
@@ -185,7 +195,16 @@ $('#adminList').addEventListener('click',async e=>{
  const id=card.dataset.docId;
  if(e.target.closest('.save-entry')){
   const btn=e.target.closest('.save-entry');btn.disabled=true;
-  try{await window.savaDB.updateAspirasi(id,card.querySelector('.admin-status').value,card.querySelector('.admin-response').value);const row=cloudAspirations.find(x=>(x.id||x.code)===id);if(row){row.status=card.querySelector('.admin-status').value;row.response=card.querySelector('.admin-response').value.trim();}renderAdmin();toast('Tanggapan dan status berhasil disimpan.');}
+  try{
+   const nextStatus=card.querySelector('.admin-status').value;
+   const nextResponse=card.querySelector('.admin-response').value;
+   await window.savaDB.updateAspirasi(id,nextStatus,nextResponse);
+   const row=cloudAspirations.find(x=>(x.id||x.code)===id);
+   if(row){row.status=nextStatus;row.response=nextResponse.trim();}
+   renderAdmin();
+   toast('Tanggapan dan status berhasil disimpan.');
+   window.savaPush?.sendTicketNotification({code:row?.code||id,title:row?.title||'Aspirasi',status:nextStatus,response:nextResponse.trim()}).catch(err=>console.warn('Push notification gagal dikirim:',err));
+  }
   catch(err){toast('Gagal menyimpan. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
  }
  if(e.target.closest('.delete-entry')){
@@ -268,8 +287,22 @@ $('#year').textContent=new Date().getFullYear();refresh();
     const hashLink=e.target.closest('a[href^="#"]');
     if(hashLink){const id=hashLink.getAttribute('href').slice(1);if(pageIds.includes(id)){e.preventDefault();showPage(id);}}
   });
-  window.addEventListener('hashchange',()=>showPage(location.hash.slice(1),false));
-  showPage(location.hash.slice(1)||'home',false);
+  function parseHashTarget(raw){
+    const cleaned=String(raw||'').replace(/^#/,'');
+    const [pagePart,queryPart]=cleaned.split('?');
+    const params=new URLSearchParams(queryPart||'');
+    return {id:pagePart||'home',code:(params.get('code')||'').trim().toUpperCase()};
+  }
+  function openFromHash(){
+    const {id,code}=parseHashTarget(location.hash);
+    showPage(id,false);
+    if(id==='lacak' && code){
+      const input=$('#ticketInput');
+      if(input){input.value=code;track();}
+    }
+  }
+  window.addEventListener('hashchange',openFromHash);
+  openFromHash();
 
   // Logo bersifat global: semua pengunjung melihat file yang sama dari repo GitHub.
   // Ganti path assets/logo.png pada HTML jika nama/lokasi file logonya berbeda.
@@ -326,3 +359,208 @@ document.getElementById('adminMenfessList')?.addEventListener('click',async e=>{
   refresh();toast('Menfess berhasil dihapus.');
  }catch(err){btn.disabled=false;toast('Gagal menghapus menfess. Periksa koneksi dan Firestore Rules.');}
 });
+
+// OSIS response notifications for watched tickets (real-time + FCM push)
+const WATCH_KEY='sava_watched_tickets_v1';
+const NOTIF_KEY='sava_notifications_v1';
+let checkingNotifs=false;
+const realtimeUnsubs=new Map();
+
+function normalizeCode(code){return String(code||'').trim().toUpperCase();}
+function getWatchedTickets(){return read(WATCH_KEY);}
+function saveWatchedTickets(list){save(WATCH_KEY,list.slice(0,30));}
+function getNotifications(){return read(NOTIF_KEY);}
+function saveNotifications(list){save(NOTIF_KEY,list.slice(0,30));}
+function isTicketWatched(code){
+ const c=normalizeCode(code);
+ return getWatchedTickets().some(t=>t.code===c);
+}
+async function registerTicketPushIfPermitted(code){
+ const c=normalizeCode(code); if(!c)return;
+ if(!('Notification' in window) || Notification.permission!=='granted')return;
+ try{
+  if(window.savaPush?.registerTicket) await window.savaPush.registerTicket(c);
+  if(window.savaDB?.setAspirasiNotify) await window.savaDB.setAspirasiNotify(c,true);
+ }catch(err){console.warn('Registrasi push tiket gagal:',err);}
+}
+function syncRealtimeSubscriptions(){
+ if(!window.savaDB?.subscribeAspirasi)return;
+ const watched=getWatchedTickets();
+ const wanted=new Set(watched.map(t=>t.code));
+ for(const [code,unsub] of realtimeUnsubs.entries()){
+  if(!wanted.has(code)){try{unsub();}catch{} realtimeUnsubs.delete(code);}
+ }
+ watched.forEach(t=>{
+  if(realtimeUnsubs.has(t.code))return;
+  try{
+   const unsub=window.savaDB.subscribeAspirasi(t.code,item=>{
+    if(item) syncTicketUpdate(item,{notify:true});
+   },err=>console.warn('Realtime ticket listener:',err));
+   if(typeof unsub==='function') realtimeUnsubs.set(t.code,unsub);
+  }catch{}
+ });
+}
+function watchTicket(item){
+ const c=normalizeCode(item?.code); if(!c)return;
+ const list=getWatchedTickets();
+ if(!list.some(t=>t.code===c)){
+  list.unshift({
+   code:c,
+   title:item.title||'Aspirasi',
+   lastStatus:item.status||'Baru',
+   lastResponse:(item.response||'').trim(),
+   addedAt:new Date().toISOString()
+  });
+  saveWatchedTickets(list);
+ }
+ renderNotifications();
+ syncRealtimeSubscriptions();
+ registerTicketPushIfPermitted(c);
+}
+function unwatchTicket(code){
+ const c=normalizeCode(code);
+ saveWatchedTickets(getWatchedTickets().filter(t=>t.code!==c));
+ renderNotifications();
+ syncRealtimeSubscriptions();
+}
+function pushBrowserNotification(notif){
+ if(!('Notification' in window) || Notification.permission!=='granted')return;
+ try{
+  const n=new Notification(`Tanggapan OSIS · ${notif.code}`,{
+   body:notif.response?`${notif.title}: ${notif.response}`:`Status "${notif.title}" diperbarui menjadi ${notif.status}.`,
+   tag:`sava-${notif.code}`
+  });
+  n.onclick=()=>{window.focus();openTrackedTicket(notif.code);n.close();};
+ }catch{}
+}
+function syncTicketUpdate(item,{notify=true}={}){
+ const c=normalizeCode(item?.code); if(!c)return false;
+ const watched=getWatchedTickets();
+ const entry=watched.find(t=>t.code===c);
+ if(!entry)return false;
+ const nextResp=(item.response||'').trim();
+ const nextStatus=item.status||'Baru';
+ const hasNewResponse=Boolean(nextResp && nextResp!==(entry.lastResponse||''));
+ const hasNewStatus=Boolean(nextStatus && nextStatus!==(entry.lastStatus||'Baru'));
+ if(!hasNewResponse && !hasNewStatus)return false;
+ entry.title=item.title||entry.title;
+ entry.lastResponse=nextResp;
+ entry.lastStatus=nextStatus;
+ saveWatchedTickets(watched);
+ if(!notify)return false;
+ const notifs=getNotifications();
+ const notif={
+  id:`${c}-${Date.now()}`,
+  code:c,
+  title:entry.title,
+  status:nextStatus,
+  response:nextResp,
+  createdAt:new Date().toISOString(),
+  read:false
+ };
+ notifs.unshift(notif);
+ saveNotifications(notifs);
+ renderNotifications();
+ toast(hasNewResponse?`OSIS menanggapi tiket ${c}!`:`Status tiket ${c} menjadi "${nextStatus}".`);
+ pushBrowserNotification(notif);
+ return true;
+}
+function openTrackedTicket(code){
+ const c=normalizeCode(code); if(!c)return;
+ document.querySelector('.navlinks [data-page-link="lacak"]')?.click();
+ const input=$('#ticketInput');
+ if(input){input.value=c;track();}
+}
+function renderNotifications(){
+ const badge=$('#notifBadge'),listEl=$('#notifList'),readAllBtn=$('#notifReadAll');
+ const permBar=$('#notifPermBar'),summary=$('#notifWatchSummary');
+ if(!badge || !listEl)return;
+ const notifs=getNotifications(),watched=getWatchedTickets();
+ const unread=notifs.filter(n=>!n.read).length;
+ badge.hidden=unread===0;
+ badge.textContent=unread>9?'9+':String(unread);
+ if(readAllBtn) readAllBtn.hidden=unread===0;
+ if(permBar) permBar.hidden=!('Notification' in window && Notification.permission==='default');
+ if(summary) summary.textContent=`${watched.length} tiket dipantau`;
+ listEl.innerHTML=notifs.length?notifs.map(n=>{
+  const time=new Date(n.createdAt).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const msg=n.response?`Tanggapan: ${n.response}`:`Status diperbarui menjadi ${n.status}.`;
+  return `<button type="button" class="notif-item${n.read?'':' unread'}" data-notif-id="${escapeHTML(n.id)}" data-code="${escapeHTML(n.code)}"><div class="notif-item-top"><span>${escapeHTML(n.code)} · ${escapeHTML(n.status)}</span><span>${escapeHTML(time)}</span></div><div class="notif-item-title">${n.read?'':'<span class="notif-dot" aria-hidden="true"></span>'}<span>${escapeHTML(n.title)}</span></div><div class="notif-item-msg">${escapeHTML(msg)}</div></button>`;
+ }).join(''):'<div class="notif-empty">Belum ada notifikasi. Kirim aspirasi atau pantau kode tiket untuk mendapat kabar saat OSIS menanggapi.</div>';
+}
+async function checkWatchedTickets({manual=false}={}){
+ const watched=getWatchedTickets();
+ if(!watched.length){
+  if(manual)toast('Belum ada tiket yang dipantau.');
+  return;
+ }
+ if(!window.savaDB?.getAspirasiByCode){
+  if(manual)toast('Menunggu koneksi database...');
+  return;
+ }
+ if(checkingNotifs)return;
+ checkingNotifs=true;
+ try{
+  const results=await Promise.allSettled(watched.map(t=>window.savaDB.getAspirasiByCode(t.code)));
+  let updates=0;
+  results.forEach(r=>{
+   if(r.status==='fulfilled' && r.value && syncTicketUpdate(r.value,{notify:true})) updates++;
+  });
+  if(manual && updates===0) toast('Belum ada tanggapan baru dari OSIS.');
+ }finally{
+  checkingNotifs=false;
+ }
+}
+function setNotifOpen(open){
+ const pop=$('#notifPop'),btn=$('#notifBtn');
+ if(!pop || !btn)return;
+ pop.hidden=!open;
+ btn.setAttribute('aria-expanded',String(open));
+ if(open){setMenuOpen(false);renderNotifications();}
+}
+$('#notifBtn')?.addEventListener('click',e=>{
+ e.stopPropagation();
+ setNotifOpen($('#notifPop')?.hidden);
+});
+$('#notifReadAll')?.addEventListener('click',()=>{
+ saveNotifications(getNotifications().map(n=>({...n,read:true})));
+ renderNotifications();
+});
+$('#notifPermBtn')?.addEventListener('click',async()=>{
+ if(!('Notification' in window))return;
+ const perm=await Notification.requestPermission();
+ renderNotifications();
+ if(perm==='granted'){
+  toast('Notifikasi browser & push diaktifkan.');
+  getWatchedTickets().forEach(t=>registerTicketPushIfPermitted(t.code));
+ }else if(perm==='denied'){
+  toast('Izin notifikasi ditolak browser.');
+ }
+});
+$('#notifRefreshBtn')?.addEventListener('click',()=>checkWatchedTickets({manual:true}));
+$('#notifList')?.addEventListener('click',e=>{
+ const item=e.target.closest('.notif-item'); if(!item)return;
+ const id=item.dataset.notifId,code=item.dataset.code;
+ saveNotifications(getNotifications().map(n=>n.id===id?{...n,read:true}:n));
+ renderNotifications();
+ setNotifOpen(false);
+ openTrackedTicket(code);
+});
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.notif-wrap')) setNotifOpen(false);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && !$('#notifPop')?.hidden){setNotifOpen(false);$('#notifBtn')?.focus();}
+});
+window.addEventListener('sava-db-ready',()=>{
+ syncRealtimeSubscriptions();
+ checkWatchedTickets();
+ getWatchedTickets().forEach(t=>registerTicketPushIfPermitted(t.code));
+});
+window.addEventListener('sava-aspirasi-loaded',()=>checkWatchedTickets());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkWatchedTickets();});
+renderNotifications();
+syncRealtimeSubscriptions();
+setTimeout(()=>checkWatchedTickets(),1500);
+setInterval(()=>checkWatchedTickets(),45000);
+
