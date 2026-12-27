@@ -440,3 +440,16 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 
 /* textarea satu baris: supaya bar isi-otomatis keyboard tidak muncul */
 .field textarea.one-line{min-height:49px;height:49px;resize:none;overflow:hidden;white-space:nowrap}
+
+/* papan tindak lanjut */
+.papan-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.papan-card{background:linear-gradient(160deg,var(--green-soft),var(--surface) 55%);border:1px solid var(--line);border-radius:22px;padding:20px;overflow-wrap:anywhere}
+.papan-card h3{margin:12px 0}
+.papan-done{background:var(--green);color:#fff;border-radius:99px;padding:4px 11px;font-weight:700}
+.papan-reply{border-left:4px solid var(--green);background:var(--green-soft);border-radius:12px;padding:10px 14px;overflow-wrap:anywhere}
+.papan-reply p{margin:4px 0 0}
+.papan-card:not(.post-expanded) .papan-reply p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.publish-dialog{max-height:90vh;overflow-y:auto}
+.publish-dialog .delete-symbol{background:var(--green-soft);font-size:26px}
+.publish-dialog .papan-reply{margin-bottom:20px}
+.publish-dialog .delete-confirm{background:#0b7a4f}

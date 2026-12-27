@@ -166,7 +166,7 @@ function closeMenfessCard(){
  document.body.classList.remove('mf-card-open');
  setTimeout(()=>overlay.remove(),190);
 }
-$('#postList').addEventListener('click',e=>{
+function openCard(e){
  const card=e.target.closest('.post');
  if(!card || e.target.closest('a,button,input,textarea,select,iframe'))return;
  if(document.querySelector('.mf-card-overlay'))return;
@@ -177,7 +177,7 @@ $('#postList').addEventListener('click',e=>{
  expanded.classList.add('post-expanded');
  expanded.setAttribute('role','dialog');
  expanded.setAttribute('aria-modal','true');
- expanded.setAttribute('aria-label','Detail pesan Menfess');
+ expanded.setAttribute('aria-label','Detail pesan');
  expanded.setAttribute('tabindex','-1');
  overlay.appendChild(expanded);
  overlay.addEventListener('click',event=>{
@@ -188,7 +188,9 @@ $('#postList').addEventListener('click',e=>{
  document.body.classList.add('mf-card-open');
  requestAnimationFrame(()=>overlay.classList.add('open'));
  expanded.focus({preventScroll:true});
-});
+}
+['#postList','#papanList'].forEach(s=>$(s).addEventListener('click',openCard));
+$('#papanList').addEventListener('keydown',e=>{if(e.key==='Enter')openCard(e)});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape' && document.querySelector('.mf-card-overlay'))closeMenfessCard();
 });
@@ -213,7 +215,7 @@ $('#adminList').addEventListener('click',async e=>{
  }
  if(e.target.closest('.toggle-papan')){
   const btn=e.target.closest('.toggle-papan'),row=cloudAspirations.find(x=>(x.id||x.code)===id);
-  if(!row.papanId&&!confirm(`Tampilkan ke semua siswa? Pastikan tidak ada nama orang.\n\nJudul: ${row.title}\nTanggapan: ${row.response||'-'}`))return;
+  if(!row.papanId&&!await confirmDelete('papan',row))return;
   btn.disabled=true;
   try{row.papanId=await window.savaDB.togglePapan(row);renderAdmin();await renderPapan();}
   catch(err){toast('Gagal mengubah papan. Periksa Firestore Rules.');btn.disabled=false;}
@@ -329,7 +331,7 @@ function renderAdminMenfess(){
  list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)}</b><span class="status">${laporan.filter(i=>i===x.id).length?`⚠ ${laporan.filter(i=>i===x.id).length} laporan`:'Menfess'}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
 }
 let deleteDialogOpen=false;
-function confirmDelete(kind){
+function confirmDelete(kind,custom){
  if(deleteDialogOpen)return Promise.resolve(false);
  deleteDialogOpen=true;
  return new Promise(resolve=>{
@@ -338,6 +340,15 @@ function confirmDelete(kind){
   overlay.className='delete-overlay';
   overlay.innerHTML=`<div class="delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc"><div class="delete-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg></div><h2 id="delete-title">Hapus ${kind}?</h2><p id="delete-desc">Pesan ini akan dihapus secara permanen dan tidak dapat dikembalikan.</p><div class="delete-actions"><button type="button" class="delete-cancel">Batal</button><button type="button" class="delete-confirm">Ya, hapus</button></div></div>`;
   const cancel=overlay.querySelector('.delete-cancel'),ok=overlay.querySelector('.delete-confirm');
+  if(custom){
+   overlay.querySelector('.delete-dialog').classList.add('publish-dialog');
+   overlay.querySelector('.delete-symbol').textContent='✨';
+   overlay.querySelector('h2').textContent='Tampilkan di papan?';
+   const d=overlay.querySelector('p');d.textContent='Semua siswa bisa membacanya. Pastikan tidak ada nama orang.';
+   const v=document.createElement('div');v.className='papan-reply';
+   v.innerHTML=`<b>${escapeHTML(custom.title)}</b><p>${escapeHTML(custom.response||'Sudah ditindaklanjuti.')}</p>`;
+   d.after(v);ok.textContent='Ya, tampilkan';
+  }
   let closed=false;
   function finish(value){
    if(closed)return;closed=true;
@@ -609,7 +620,7 @@ document.addEventListener('click',async e=>{
 async function renderPapan(){
   try{
     const rows=await window.savaDB.loadPapan();
-    $('#papanList').innerHTML=rows.length?rows.map(x=>`<article class="entry"><b>${escapeHTML(x.judul)}</b><div class="hint">${escapeHTML(x.kategori)}</div><p>${escapeHTML(x.tanggapan)}</p></article>`).join(''):'<div class="empty">Belum ada.</div>';
+    $('#papanList').innerHTML=rows.length?rows.map(x=>`<article class="post papan-card" tabindex="0"><div class="post-top"><span class="papan-done">✓ Selesai</span><span>${escapeHTML(x.kategori)}</span></div><h3>${escapeHTML(x.judul)}</h3><div class="papan-reply"><b>Tanggapan OSIS</b><p>${escapeHTML(x.tanggapan||'Sudah ditindaklanjuti.')}</p></div></article>`).join(''):'<div class="empty">Belum ada.</div>';
   }catch(err){console.warn('Papan belum bisa dibaca:',err);}
 }
 if(window.savaDB)renderPapan(); else window.addEventListener('sava-db-ready',renderPapan,{once:true});
