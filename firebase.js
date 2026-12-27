@@ -71,7 +71,9 @@ document.getElementById('osisLogoutBtn').addEventListener('click', async () => {
   catch { loginMessage.textContent = 'Gagal keluar. Periksa koneksi internet lalu coba lagi.'; }
 });
 
+let stopLaporan;
 onAuthStateChanged(auth, async (user) => {
+  if(!user){ stopLaporan?.(); stopLaporan=null; }
   const allowedEmail = 'osismpk141@sch.id';
   const isAuthorized = !!user && (user.email || '').toLowerCase() === allowedEmail;
   loginPanel.hidden = isAuthorized;
@@ -79,7 +81,7 @@ onAuthStateChanged(auth, async (user) => {
   if (isAuthorized) {
     document.getElementById('osisSignedInAs').textContent = 'Login sebagai ' + user.email;
     // Pastikan tampilan dashboard menampilkan data lokal setelah login.
-    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); window.savaDB.loadLaporan().then(ids=>window.dispatchEvent(new CustomEvent('sava-laporan-loaded',{detail:ids}))).catch(console.warn); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
+    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); stopLaporan?.(); stopLaporan=onSnapshot(collection(db,'laporan'),s=>window.dispatchEvent(new CustomEvent('sava-laporan-loaded',{detail:s.docs.map(x=>x.data().menfessId)})),err=>{loginMessage.textContent='Laporan menfess tidak bisa dibaca: '+err.code;console.warn(err);}); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
   } else if (user) {
     signOut(auth);
     loginMessage.textContent = 'Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.';
