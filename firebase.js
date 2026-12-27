@@ -1,7 +1,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { getMessaging, getToken, isSupported, onMessage } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js";
 
 // Konfigurasi Firebase project Savastalk yang sudah dipakai pada versi sebelumnya.
@@ -21,18 +21,23 @@ const VAPID_PUBLIC_KEY = "BJFEX653blMxPaCghNNW_6sECvfn8KCZHGXUttVnKLW-Ji5XWgmTlU
 // Tempel URL Cloudflare Worker kamu di sini (misal: "https://savastalk-push.username.workers.dev").
 const PUSH_WORKER_URL = "https://savastalk-push.t89239005.workers.dev/";
 const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
-const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',date:dateOf(d.createdAt||d.date),notifyOnResponse:!!d.notifyOnResponse});
+const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',papanId:d.papanId||'',date:dateOf(d.createdAt||d.date),notifyOnResponse:!!d.notifyOnResponse});
 const normalizeMenfess = d => ({id:d.id||'',name:d.name||d.from||'Anonim',message:d.message||d.msg||'',spotifyUrl:d.spotifyUrl||'',date:dateOf(d.createdAt||d.date)});
 window.savaDB = {
  async addAspirasi(item){ await setDoc(doc(db,'aspirasi',item.code), {code:item.code,jenis:item.category,topik:item.category,judul:item.title,pesan:item.message,status:'Baru',createdAt:serverTimestamp(),nama:item.name,anonim:item.anonymous,notifyOnResponse:!!item.notifyOnResponse}); },
  async setAspirasiNotify(code,enabled){ await updateDoc(doc(db,'aspirasi',code),{notifyOnResponse:!!enabled}); },
  async getAspirasiByCode(code){ const snap=await getDoc(doc(db,'aspirasi',code)); return snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null; },
  subscribeAspirasi(code,callback,onError){ return onSnapshot(doc(db,'aspirasi',code),snap=>callback(snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null),onError); },
- async addMenfess(item){ await addDoc(collection(db,'menfess'), {from:item.name,to:'Umum',msg:item.message,spotifyUrl:item.spotifyUrl||'',createdAt:serverTimestamp()}); },
+ async addMenfess(item){ item.id=(await addDoc(collection(db,'menfess'), {from:item.name,to:'Umum',msg:item.message,spotifyUrl:item.spotifyUrl||'',createdAt:serverTimestamp()})).id; },
  async loadMenfess(){ const snap=await getDocs(query(collection(db,'menfess'),orderBy('createdAt','desc'))); window.cloudMenfessCache=snap.docs.map(x=>normalizeMenfess({...x.data(),id:x.id})); return window.cloudMenfessCache; },
  async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); },
  async updateAspirasi(id,status,response){ await updateDoc(doc(db,'aspirasi',id),{status,response:response.trim(),updatedAt:serverTimestamp()}); },
- async deleteAspirasi(id){ await deleteDoc(doc(db,'aspirasi',id)); },
+ async deleteAspirasi(id){ const s=await getDoc(doc(db,'aspirasi',id)); if(s.data()?.papanId) await deleteDoc(doc(db,'papan',s.data().papanId)); await deleteDoc(doc(db,'aspirasi',id)); },
+ // ID papan acak, bukan kode tiket, supaya tiket (berisi nama) tidak bisa ditelusuri.
+ async togglePapan(item){ const b=writeBatch(db),ref=item.papanId?doc(db,'papan',item.papanId):doc(collection(db,'papan')); if(item.papanId) b.delete(ref); else b.set(ref,{judul:item.title,kategori:item.category,tanggapan:item.response||'',createdAt:serverTimestamp()}); const id=item.papanId?'':ref.id; b.update(doc(db,'aspirasi',item.id||item.code),{papanId:id}); await b.commit(); return id; },
+ async loadPapan(){ const s=await getDocs(query(collection(db,'papan'),orderBy('createdAt','desc'))); return s.docs.map(x=>x.data()); },
+ async addLaporan(menfessId){ await addDoc(collection(db,'laporan'),{menfessId,createdAt:serverTimestamp()}); },
+ async loadLaporan(){ const s=await getDocs(collection(db,'laporan')); return s.docs.map(x=>x.data().menfessId); },
  async deleteMenfess(id){ await deleteDoc(doc(db,'menfess',id)); }
 };
 window.dispatchEvent(new Event('sava-db-ready'));
@@ -74,7 +79,7 @@ onAuthStateChanged(auth, async (user) => {
   if (isAuthorized) {
     document.getElementById('osisSignedInAs').textContent = 'Login sebagai ' + user.email;
     // Pastikan tampilan dashboard menampilkan data lokal setelah login.
-    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
+    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); window.savaDB.loadLaporan().then(ids=>window.dispatchEvent(new CustomEvent('sava-laporan-loaded',{detail:ids}))).catch(console.warn); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
   } else if (user) {
     signOut(auth);
     loginMessage.textContent = 'Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.';

@@ -2,10 +2,12 @@
 const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
 const save=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
-let cloudAspirations=[]; let cloudMenfess=[];
+let cloudAspirations=[]; let cloudMenfess=[]; let laporan=[];
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
 function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const bytes=crypto.getRandomValues(new Uint8Array(4));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
+// shortcut: jeda hanya di browser, bisa diakali; aktifkan Firebase App Check kalau ada spam sungguhan.
+function cekJeda(k){const s=Math.ceil((60000-(Date.now()-Number(read('jeda_'+k)||0)))/1000);if(s>0)throw new Error(`Tunggu ${s} detik sebelum mengirim lagi.`)}
 function refresh(){
  const a=cloudAspirations,m=cloudMenfess;
  ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
@@ -34,10 +36,11 @@ $('#aspirationForm').addEventListener('reset',()=>{
 $('#aspirationForm').addEventListener('submit',async e=>{
  e.preventDefault(); const button=e.target.querySelector('button[type=submit]'); button.disabled=true;
  try {
+  cekJeda('asp');
   const anonymous=$('#aspAnon').checked;
   const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Anonim'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
-  await window.savaDB.addAspirasi(item); cloudAspirations.unshift(item);
+  await window.savaDB.addAspirasi(item); save('jeda_asp',Date.now()); cloudAspirations.unshift(item);
   watchTicket(item);
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi. Tiket ini otomatis dipantau untuk notifikasi tanggapan OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
@@ -131,13 +134,14 @@ $('#mfBackFromFeed').addEventListener('click',()=>showMfView(null));
 $('#menfessForm').addEventListener('submit',async e=>{
  e.preventDefault(); const button=e.target.querySelector('button[type=submit]');button.disabled=true;
  try {
+  cekJeda('mf');
   const rawSpotify=$('#mfSpotify').value.trim();
   const spotify=rawSpotify?spotifyTrackUrl(rawSpotify):null;
   if(rawSpotify&&!spotify) throw new Error('Link harus berupa tautan lagu Spotify yang valid.');
   const item={name:$('#mfName').value.trim()||'Anonim',message:$('#mfMessage').value.trim(),spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
   if(!window.savaDB) throw new Error('Firebase belum siap.');
   await window.savaDB.addMenfess(item);
-  cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
+  save('jeda_mf',Date.now());cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
  } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi dan Firestore Rules.');}
  finally{button.disabled=false;}
 });
@@ -146,12 +150,12 @@ function renderMenfess(){
  $('#postList').innerHTML=items.length?items.map(x=>{
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}</article>`;
+  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}${x.id?`<button type="button" class="btn outline lapor" data-id="${escapeHTML(x.id)}">Laporkan</button>`:''}</article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
 function renderAdmin(){
- const q=($('#adminSearch')?.value||'').toLowerCase(),items=cloudAspirations.filter(x=>(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
- $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select><textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
+ const q=($('#adminSearch')?.value||'').toLowerCase(),st=$('#adminStatusFilter').value,cat=$('#adminCatFilter').value,items=cloudAspirations.filter(x=>(!st||x.status===st)&&(!cat||x.category===cat)&&(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
+ $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select>${x.status==='Selesai'?`<button type="button" class="btn outline toggle-papan">${x.papanId?'Turunkan dari papan':'Tampilkan di papan'}</button>`:''}<textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
 }
 
 // Expand an individual Menfess card; clicking the backdrop closes it.
@@ -189,7 +193,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape' && document.querySelector('.mf-card-overlay'))closeMenfessCard();
 });
 
-$('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);
+$('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);['#adminStatusFilter','#adminCatFilter'].forEach(s=>$(s).addEventListener('change',renderAdmin));
 $('#adminList').addEventListener('click',async e=>{
  const card=e.target.closest('.entry'); if(!card)return;
  const id=card.dataset.docId;
@@ -206,6 +210,13 @@ $('#adminList').addEventListener('click',async e=>{
    window.savaPush?.sendTicketNotification({code:row?.code||id,title:row?.title||'Aspirasi',status:nextStatus,response:nextResponse.trim()}).catch(err=>console.warn('Push notification gagal dikirim:',err));
   }
   catch(err){toast('Gagal menyimpan. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
+ }
+ if(e.target.closest('.toggle-papan')){
+  const btn=e.target.closest('.toggle-papan'),row=cloudAspirations.find(x=>(x.id||x.code)===id);
+  if(!row.papanId&&!confirm(`Tampilkan ke semua siswa? Pastikan tidak ada nama orang.\n\nJudul: ${row.title}\nTanggapan: ${row.response||'-'}`))return;
+  btn.disabled=true;
+  try{row.papanId=await window.savaDB.togglePapan(row);renderAdmin();await renderPapan();}
+  catch(err){toast('Gagal mengubah papan. Periksa Firestore Rules.');btn.disabled=false;}
  }
  if(e.target.closest('.delete-entry')){
   if(!await confirmDelete('aspirasi'))return;
@@ -315,7 +326,7 @@ $('#year').textContent=new Date().getFullYear();refresh();
 function renderAdminMenfess(){
  const list=document.getElementById('adminMenfessList');
  if(!list)return;
- list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)}</b><span class="status">Menfess</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
+ list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)}</b><span class="status">${laporan.filter(i=>i===x.id).length?`⚠ ${laporan.filter(i=>i===x.id).length} laporan`:'Menfess'}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
 }
 let deleteDialogOpen=false;
 function confirmDelete(kind){
@@ -578,3 +589,27 @@ syncRealtimeSubscriptions();
 setTimeout(()=>checkWatchedTickets(),1500);
 setInterval(()=>checkWatchedTickets(),45000);
 
+
+// textarea satu baris: tolak Enter dan baris baru dari tempelan
+document.querySelectorAll('textarea.one-line').forEach(el=>{
+  el.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+  el.addEventListener('input',()=>{if(/[\r\n]/.test(el.value))el.value=el.value.replace(/[\r\n]+/g,' ')});
+});
+
+window.addEventListener('sava-laporan-loaded',e=>{laporan=e.detail;renderAdminMenfess();});
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('.lapor'); if(!btn)return;
+  const id=btn.dataset.id, sudah=read('sudah_lapor'), list=Array.isArray(sudah)?sudah:[];
+  if(list.includes(id)){toast('Pesan ini sudah kamu laporkan.');return;}
+  if(!confirm('Laporkan pesan ini ke OSIS?'))return;
+  btn.disabled=true;
+  try{await window.savaDB.addLaporan(id);save('sudah_lapor',[...list,id]);toast('Laporan terkirim.');}
+  catch{toast('Gagal melapor. Coba lagi.');btn.disabled=false;}
+});
+async function renderPapan(){
+  try{
+    const rows=await window.savaDB.loadPapan();
+    $('#papanList').innerHTML=rows.length?rows.map(x=>`<article class="entry"><b>${escapeHTML(x.judul)}</b><div class="hint">${escapeHTML(x.kategori)}</div><p>${escapeHTML(x.tanggapan)}</p></article>`).join(''):'<div class="empty">Belum ada.</div>';
+  }catch(err){console.warn('Papan belum bisa dibaca:',err);}
+}
+if(window.savaDB)renderPapan(); else window.addEventListener('sava-db-ready',renderPapan,{once:true});

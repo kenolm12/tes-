@@ -94,7 +94,7 @@ body.mf-card-open{overflow:hidden}
 .name-input-wrap{display:flex;flex-direction:column;gap:8px;min-width:0}
 .name-input-wrap>label{font-size:.84rem;font-weight:700;color:var(--ink)}
 .optional-tag{display:inline-flex;align-items:center;margin-left:5px;padding:3px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);font-size:.68rem;font-weight:700}
-.name-input-wrap input{min-height:49px}
+.name-input-wrap textarea{min-height:49px}
 .anon-choice{min-height:49px;display:flex;align-items:center;gap:9px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);cursor:pointer;transition:border-color .18s,background .18s,box-shadow .18s;user-select:none}
 .anon-choice>input{position:absolute;opacity:0;width:1px;height:1px}
 .anon-checkmark{width:21px;height:21px;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:7px;color:transparent;font-size:13px;font-weight:900;transition:all .18s}
@@ -105,7 +105,7 @@ body.mf-card-open{overflow:hidden}
 .anon-choice-copy b{font-size:.82rem;color:var(--ink)}
 .anon-choice-copy small{font-size:.68rem;color:var(--muted)}
 .anon-hint{margin-top:-2px}
-.name-input-wrap input.is-anonymous{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:700}
+.name-input-wrap textarea.is-anonymous{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:700}
 @media(max-width:420px){.name-anon-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.anon-choice{padding:0 10px}.anon-choice-copy small{display:none}}
 
 
@@ -437,3 +437,6 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
  .notif-pop,.notif-item{animation:none!important;transition:none!important}
 }
 
+
+/* textarea satu baris: supaya bar isi-otomatis keyboard tidak muncul */
+.field textarea.one-line{min-height:49px;height:49px;resize:none;overflow:hidden;white-space:nowrap}
