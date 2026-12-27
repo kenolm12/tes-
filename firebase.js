@@ -99,8 +99,9 @@ window.savaPush = {
   if(permission==='default') permission=await Notification.requestPermission();
   if(permission!=='granted') throw new Error('Izin notifikasi tidak diberikan.');
   const registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+  const activeReg=await navigator.serviceWorker.ready.catch(()=>registration);
   const messaging=getMessaging(app);
-  const token=await getToken(messaging,{vapidKey:VAPID_PUBLIC_KEY,serviceWorkerRegistration:registration});
+  const token=await getToken(messaging,{vapidKey:VAPID_PUBLIC_KEY,serviceWorkerRegistration:activeReg||registration});
   if(!token) throw new Error('Token push tidak berhasil dibuat.');
   await setDoc(doc(db,'pushTokens',code),{token,code,createdAt:serverTimestamp()});
   if(!onMessageBound){
@@ -110,7 +111,7 @@ window.savaPush = {
     const title=payload.notification?.title || data.title || 'Savastalk';
     const body=payload.notification?.body || data.body || 'Aspirasi kamu mendapat tanggapan dari OSIS.';
     const targetCode=data.code?`?code=${encodeURIComponent(data.code)}`:'';
-    registration.showNotification(title,{body,icon:'./assets/logo.png',badge:'./assets/logo.png',data:{url:location.origin+location.pathname+'#lacak'+targetCode}});
+    (activeReg||registration).showNotification(title,{body,icon:'./assets/logo.png',badge:'./assets/logo.png',tag:data.code?`sava-${data.code}`:'sava-notif',renotify:true,vibrate:[200,100,200],data:{url:location.origin+location.pathname+'#lacak'+targetCode}});
    });
   }
   return true;

@@ -462,15 +462,29 @@ function unwatchTicket(code){
  renderNotifications();
  syncRealtimeSubscriptions();
 }
-function pushBrowserNotification(notif){
+async function pushBrowserNotification(notif){
  if(!('Notification' in window) || Notification.permission!=='granted')return;
+ const title=`Tanggapan OSIS · ${notif.code}`;
+ const options={
+  body:notif.response?`${notif.title}: ${notif.response}`:`Status "${notif.title}" diperbarui menjadi ${notif.status}.`,
+  icon:'./assets/logo.png',
+  badge:'./assets/logo.png',
+  tag:`sava-${notif.code}`,
+  renotify:true,
+  vibrate:[200,100,200],
+  data:{url:`./#lacak?code=${encodeURIComponent(notif.code)}`}
+ };
  try{
-  const n=new Notification(`Tanggapan OSIS · ${notif.code}`,{
-   body:notif.response?`${notif.title}: ${notif.response}`:`Status "${notif.title}" diperbarui menjadi ${notif.status}.`,
-   tag:`sava-${notif.code}`
-  });
+  if('serviceWorker' in navigator){
+   let reg=(await navigator.serviceWorker.getRegistration('./firebase-messaging-sw.js'))||(await navigator.serviceWorker.getRegistration());
+   if(!reg) reg=await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+   const readyReg=await navigator.serviceWorker.ready.catch(()=>reg);
+   const targetReg=readyReg||reg;
+   if(targetReg?.showNotification){await targetReg.showNotification(title,options);return;}
+  }
+  const n=new Notification(title,options);
   n.onclick=()=>{window.focus();openTrackedTicket(notif.code);n.close();};
- }catch{}
+ }catch(err){console.warn('Gagal menampilkan notifikasi sistem:',err);}
 }
 function syncTicketUpdate(item,{notify=true}={}){
  const c=normalizeCode(item?.code); if(!c)return false;

@@ -23,6 +23,8 @@ messaging.onBackgroundMessage((payload) => {
     icon: './assets/logo.png',
     badge: './assets/logo.png',
     tag: data.code ? `sava-${data.code}` : 'sava-notif',
+    renotify: true,
+    vibrate: [200, 100, 200],
     data: { url: targetUrl }
   });
 });
