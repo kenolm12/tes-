@@ -150,7 +150,7 @@ function renderMenfess(){
  $('#postList').innerHTML=items.length?items.map(x=>{
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}${x.id?`<button type="button" class="btn outline lapor" data-id="${escapeHTML(x.id)}">Laporkan</button>`:''}</article>`;
+  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}${x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:''}</article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
 function renderAdmin(){
@@ -161,10 +161,21 @@ function renderAdmin(){
 // Expand an individual Menfess card; clicking the backdrop closes it.
 function closeMenfessCard(){
  const overlay=document.querySelector('.mf-card-overlay');
- if(!overlay)return;
+ if(!overlay||overlay.closing)return;
+ overlay.closing=true;
+ flyCard(overlay,true);
  overlay.classList.remove('open');
  document.body.classList.remove('mf-card-open');
- setTimeout(()=>overlay.remove(),190);
+ setTimeout(()=>overlay.remove(),300);
+}
+// Popout "tumbuh" dari kartu asal, dan kembali ke sana saat ditutup.
+function flyCard(overlay,closing){
+ const el=overlay.firstElementChild,from=overlay.source;
+ if(!from?.isConnected||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const a=from.getBoundingClientRect(),b=el.getBoundingClientRect();
+ const small={transform:`translate(${a.left+a.width/2-b.left-b.width/2}px,${a.top+a.height/2-b.top-b.height/2}px) scale(${a.width/b.width})`,opacity:.3};
+ const full={transform:'none',opacity:1};
+ el.animate(closing?[full,small]:[small,full],{duration:closing?300:420,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
 }
 function openCard(e){
  const card=e.target.closest('.post');
@@ -183,16 +194,17 @@ function openCard(e){
  overlay.addEventListener('click',event=>{
   if(event.target===overlay)closeMenfessCard();
  });
- expanded.addEventListener('click',event=>event.stopPropagation());
  document.body.appendChild(overlay);
  document.body.classList.add('mf-card-open');
+ overlay.source=card;
  requestAnimationFrame(()=>overlay.classList.add('open'));
+ flyCard(overlay,false);
  expanded.focus({preventScroll:true});
 }
 ['#postList','#papanList'].forEach(s=>$(s).addEventListener('click',openCard));
 $('#papanList').addEventListener('keydown',e=>{if(e.key==='Enter')openCard(e)});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape' && document.querySelector('.mf-card-overlay'))closeMenfessCard();
+ if(e.key==='Escape' && !deleteDialogOpen && document.querySelector('.mf-card-overlay'))closeMenfessCard();
 });
 
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);['#adminStatusFilter','#adminCatFilter'].forEach(s=>$(s).addEventListener('change',renderAdmin));
@@ -340,7 +352,12 @@ function confirmDelete(kind,custom){
   overlay.className='delete-overlay';
   overlay.innerHTML=`<div class="delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc"><div class="delete-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg></div><h2 id="delete-title">Hapus ${kind}?</h2><p id="delete-desc">Pesan ini akan dihapus secara permanen dan tidak dapat dikembalikan.</p><div class="delete-actions"><button type="button" class="delete-cancel">Batal</button><button type="button" class="delete-confirm">Ya, hapus</button></div></div>`;
   const cancel=overlay.querySelector('.delete-cancel'),ok=overlay.querySelector('.delete-confirm');
-  if(custom){
+  if(kind==='lapor'){
+   const s=overlay.querySelector('.delete-symbol');s.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg>';
+   overlay.querySelector('h2').textContent='Laporkan pesan?';
+   overlay.querySelector('p').textContent='Pesan ini akan dilaporkan ke OSIS untuk diperiksa.';
+   ok.textContent='Ya, laporkan';
+  }else if(custom){
    overlay.querySelector('.delete-dialog').classList.add('publish-dialog');
    overlay.querySelector('.delete-symbol').textContent='✨';
    overlay.querySelector('h2').textContent='Tampilkan di papan?';
@@ -612,7 +629,7 @@ document.addEventListener('click',async e=>{
   const btn=e.target.closest('.lapor'); if(!btn)return;
   const id=btn.dataset.id, sudah=read('sudah_lapor'), list=Array.isArray(sudah)?sudah:[];
   if(list.includes(id)){toast('Pesan ini sudah kamu laporkan.');return;}
-  if(!confirm('Laporkan pesan ini ke OSIS?'))return;
+  if(!await confirmDelete('lapor'))return;
   btn.disabled=true;
   try{await window.savaDB.addLaporan(id);save('sudah_lapor',[...list,id]);toast('Laporan terkirim.');}
   catch{toast('Gagal melapor. Coba lagi.');btn.disabled=false;}

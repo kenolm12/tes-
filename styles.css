@@ -453,3 +453,10 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 .publish-dialog .delete-symbol{background:var(--green-soft);font-size:26px}
 .publish-dialog .papan-reply{margin-bottom:20px}
 .publish-dialog .delete-confirm{background:#0b7a4f}
+
+/* lapor: hanya tampil di popout */
+.lapor{display:none}
+.post-expanded .lapor{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:7px 13px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer}
+/* popout lebih ringan: blur tebal dan transisi ganda bikin patah-patah di HP */
+.mf-card-overlay{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mf-card-overlay .post-expanded{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;opacity:1;transition:none}
