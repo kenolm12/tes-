@@ -460,3 +460,10 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 /* popout lebih ringan: blur tebal dan transisi ganda bikin patah-patah di HP */
 .mf-card-overlay{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .mf-card-overlay .post-expanded{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;opacity:1;transition:none}
+
+/* Consistent inline SVG icon system */
+.sava-icon{width:20px;height:20px;display:block;flex:0 0 auto}
+.mi .sava-icon{width:19px;height:19px}
+.theme-icon{width:19px;height:19px;margin:auto}
+.inline-icon{width:1.05em;height:1.05em;display:inline-block;vertical-align:-.13em;color:var(--green)}
+.notice>.inline-icon{margin-right:3px}
