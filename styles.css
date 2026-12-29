@@ -84,7 +84,7 @@ body.mf-card-open{overflow:hidden}
 .mf-card-overlay.open .post-expanded{transform:translateY(0) scale(1);opacity:1}
 .mf-card-overlay .post-expanded:hover{transform:translateY(0) scale(1);box-shadow:0 28px 90px rgba(0,0,0,.3);border-color:var(--line)}
 .mf-card-overlay .post-expanded p{font-size:1.08rem;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
-.mf-card-overlay .post-expanded .mf-spotify{height:180px}
+.mf-card-overlay .post-expanded .mf-spotify{display:block;height:152px}
 @media(max-width:600px){.mf-card-overlay{padding:14px}.mf-card-overlay .post-expanded{max-height:84vh;padding:20px;border-radius:21px}}
 @media(prefers-reduced-motion:reduce){.post,.mf-card-overlay,.mf-card-overlay .post-expanded{transition:none}}
 
@@ -456,7 +456,8 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 
 /* lapor: hanya tampil di popout */
 .lapor{display:none}
-.post-expanded .lapor{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:7px 13px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer}
+.mf-spotify{display:block}
+.post-expanded .lapor{display:flex;align-items:center;gap:6px;width:fit-content;margin-top:14px;padding:7px 13px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer}
 /* popout lebih ringan: blur tebal dan transisi ganda bikin patah-patah di HP */
 .mf-card-overlay{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .mf-card-overlay .post-expanded{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;opacity:1;transition:none}
