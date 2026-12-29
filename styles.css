@@ -454,10 +454,12 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 .publish-dialog .papan-reply{margin-bottom:20px}
 .publish-dialog .delete-confirm{background:#0b7a4f}
 
-/* lapor: hanya tampil di popout */
-.lapor{display:none}
+/* lapor & simpan gambar: hanya tampil di popout */
+.mf-expanded-actions,.lapor,.share-mf-img{display:none}
 .mf-spotify{display:block}
-.post-expanded .lapor{display:flex;align-items:center;gap:6px;width:fit-content;margin-top:14px;padding:7px 13px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer}
+.post-expanded .mf-expanded-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.post-expanded .share-mf-img{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:1px solid var(--line);border-radius:10px;background:var(--green-soft);color:var(--green);font-size:.82rem;font-weight:700;cursor:pointer}
+.post-expanded .lapor{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer}
 /* popout lebih ringan: blur tebal dan transisi ganda bikin patah-patah di HP */
 .mf-card-overlay{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .mf-card-overlay .post-expanded{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;opacity:1;transition:none}
@@ -498,3 +500,21 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 .about-cta{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,var(--green-soft),var(--glass-bg) 65%)}
 .about-cta-actions{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:760px){.about-grid,.about-steps{grid-template-columns:1fr}.about-cta-actions{width:100%}.about-cta-actions .btn{flex:1}}
+
+/* Daftar Tiket Saya & Filter Menfess OSIS */
+.my-tickets{margin-bottom:14px}
+.my-tickets-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:.84rem;color:var(--muted)}
+.my-tickets-head b{color:var(--ink);font:800 .9rem Manrope,sans-serif}
+.my-tickets-list{display:grid;gap:8px}
+.my-ticket-row{display:flex;align-items:stretch;gap:8px}
+.my-ticket-btn{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:14px;padding:11px 13px;transition:border-color .18s ease,transform .18s ease}
+.my-ticket-btn:hover{border-color:var(--green);transform:translateY(-1px)}
+.my-ticket-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.my-ticket-code{font:800 .84rem Manrope,sans-serif;color:var(--green);letter-spacing:.4px}
+.my-ticket-title{font-size:.84rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.my-ticket-del{width:38px;flex:0 0 38px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:14px;font-size:1.1rem;line-height:1;display:grid;place-items:center}
+.my-ticket-del:hover{background:#fff0f0;border-color:#f4caca;color:#b42318}
+body.dark .my-ticket-del:hover{background:rgba(220,38,38,.2);border-color:rgba(220,38,38,.35);color:#fca5a5}
+.admin-mf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;margin-bottom:8px}
+.admin-mf-head h3{margin:0}
+.admin-mf-head .searchbox{width:auto;min-width:190px}

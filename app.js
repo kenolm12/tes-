@@ -33,15 +33,24 @@ $('#aspirationForm').addEventListener('reset',()=>{
     aspName.classList.remove('is-anonymous');
   });
 });
+function cekKataKasar(...texts){
+ const combined=texts.filter(Boolean).join(' ');
+ if(/(?:\+62|62|08)\d{7,12}/.test(combined.replace(/[\s-]/g,''))) throw new Error('Jangan mencantumkan nomor telepon atau kontak pribadi.');
+ const bad=/\b(anjing|anjir|anjg|asu|bangsat|bgst|babi|bajingan|bego|tolol|goblok|idiot|kontol|kntl|memek|mmk|ngentot|ngentd|entot|pepek|perek|pelacur|jablay|jembut|jancok|jancuk|tai|taik|brengsek|kampret|keparat|monyet|kunyuk|bacot|bacod|pantek|puki|kimak|lonte|sundal|pecun)\b/i;
+ if(bad.test(combined)) throw new Error('Pesan mengandung kata yang kurang pantas. Yuk gunakan bahasa yang sopan.');
+}
 $('#aspirationForm').addEventListener('submit',async e=>{
  e.preventDefault(); const button=e.target.querySelector('button[type=submit]'); button.disabled=true;
  try {
   cekJeda('asp');
   const anonymous=$('#aspAnon').checked;
-  const item={code:ticketCode(),category:$('#aspCategory').value,name:anonymous?'Anonim':($('#aspName').value.trim()||'Anonim'),anonymous,title:$('#aspTitle').value.trim(),message:$('#aspMessage').value.trim(),date:new Date().toISOString(),status:'Baru'};
+  const name=anonymous?'Anonim':($('#aspName').value.trim()||'Anonim');
+  const title=$('#aspTitle').value.trim(),message=$('#aspMessage').value.trim();
+  cekKataKasar(title,message,anonymous?'':name);
+  const item={code:ticketCode(),category:$('#aspCategory').value,name,anonymous,title,message,date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_asp',Date.now()); cloudAspirations.unshift(item);
-  watchTicket(item);
+  watchTicket(item); renderMyTickets();
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi. Tiket ini otomatis dipantau untuk notifikasi tanggapan OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
   e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
@@ -138,7 +147,9 @@ $('#menfessForm').addEventListener('submit',async e=>{
   const rawSpotify=$('#mfSpotify').value.trim();
   const spotify=rawSpotify?spotifyTrackUrl(rawSpotify):null;
   if(rawSpotify&&!spotify) throw new Error('Link harus berupa tautan lagu Spotify yang valid.');
-  const item={name:$('#mfName').value.trim()||'Anonim',to:($('#mfTo')?.value||'').trim()||'Umum',message:$('#mfMessage').value.trim(),spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
+  const name=$('#mfName').value.trim()||'Anonim',to=($('#mfTo')?.value||'').trim()||'Umum',message=$('#mfMessage').value.trim();
+  cekKataKasar(name,to,message);
+  const item={name,to,message,spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
   if(!window.savaDB) throw new Error('Firebase belum siap.');
   await window.savaDB.addMenfess(item);
   save('jeda_mf',Date.now());cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
@@ -150,7 +161,9 @@ function renderMenfess(){
  $('#postList').innerHTML=items.length?items.map(x=>{
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}${x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:''}</article>`;
+  const shareBtn=`<button type="button" class="share-mf-img" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Simpan Gambar</button>`;
+  const reportBtn=x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:'';
+  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}<div class="mf-expanded-actions">${shareBtn}${reportBtn}</div></article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
 function renderAdmin(){
@@ -340,8 +353,12 @@ $('#year').textContent=new Date().getFullYear();refresh();
 function renderAdminMenfess(){
  const list=document.getElementById('adminMenfessList');
  if(!list)return;
- list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)} <span class="hint">→ Untuk: ${escapeHTML(x.to||'Umum')}</span></b><span class="status">${laporan.filter(i=>i===x.id).length?`<svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg> ${laporan.filter(i=>i===x.id).length} laporan`:'Menfess'}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
+ const filter=document.getElementById('adminMenfessFilter')?.value||'all';
+ const rows=cloudMenfess.map(x=>({...x,reportCount:laporan.filter(i=>i===x.id).length}));
+ const items=filter==='reported'?rows.filter(x=>x.reportCount>0).sort((a,b)=>b.reportCount-a.reportCount):rows;
+ list.innerHTML=items.length?items.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)} <span class="hint">→ Untuk: ${escapeHTML(x.to||'Umum')}</span></b><span class="status">${x.reportCount?`<svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg> ${x.reportCount} laporan`:'Menfess'}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):`<div class="empty">${filter==='reported'?'Belum ada menfess yang dilaporkan.':'Belum ada menfess.'}</div>`;
 }
+document.getElementById('adminMenfessFilter')?.addEventListener('change',renderAdminMenfess);
 let deleteDialogOpen=false;
 function confirmDelete(kind,custom){
  if(deleteDialogOpen)return Promise.resolve(false);
@@ -655,3 +672,123 @@ async function renderPapan(){
   }catch(err){console.warn('Papan belum bisa dibaca:',err);}
 }
 if(window.savaDB)renderPapan(); else window.addEventListener('sava-db-ready',renderPapan,{once:true});
+
+// Daftar Tiket Saya di halaman Lacak Pesan
+function renderMyTickets(){
+ const box=$('#myTickets'); if(!box)return;
+ const list=getWatchedTickets();
+ if(!list.length){box.hidden=true;box.innerHTML='';return;}
+ box.hidden=false;
+ box.innerHTML=`<div class="my-tickets-head"><b>Tiket Saya di Perangkat Ini</b><span>${list.length} tiket</span></div><div class="my-tickets-list">${list.map(t=>{
+  const st=t.lastStatus||'Baru';
+  const cls=st==='Selesai'?'status done':'status';
+  return `<div class="my-ticket-row"><button type="button" class="my-ticket-btn" data-code="${escapeHTML(t.code)}"><div class="my-ticket-top"><span class="my-ticket-code">${escapeHTML(t.code)}</span><span class="${cls}">${escapeHTML(st)}</span></div><div class="my-ticket-title">${escapeHTML(t.title||'Aspirasi')}</div></button><button type="button" class="my-ticket-del" data-del-code="${escapeHTML(t.code)}" aria-label="Hapus tiket ${escapeHTML(t.code)}" title="Hapus dari daftar">×</button></div>`;
+ }).join('')}</div>`;
+}
+$('#myTickets')?.addEventListener('click',e=>{
+ const del=e.target.closest('.my-ticket-del');
+ if(del){
+  e.stopPropagation();
+  unwatchTicket(del.dataset.delCode);
+  renderMyTickets();
+  toast('Tiket dihapus dari daftar perangkat ini.');
+  return;
+ }
+ const btn=e.target.closest('.my-ticket-btn'); if(!btn)return;
+ const input=$('#ticketInput');
+ if(input){input.value=btn.dataset.code;track();}
+});
+renderMyTickets();
+
+// Share Menfess sebagai gambar PNG
+function wrapCanvasText(ctx,text,maxWidth){
+ const lines=[];
+ String(text||'').split('\n').forEach(para=>{
+  const words=para.split(/\s+/).filter(Boolean);
+  if(!words.length){lines.push('');return;}
+  let line='';
+  words.forEach(w=>{
+   const test=line?line+' '+w:w;
+   if(ctx.measureText(test).width>maxWidth && line){lines.push(line);line=w;}
+   else line=test;
+  });
+  if(line)lines.push(line);
+ });
+ return lines;
+}
+async function shareMenfessAsImage({name,to,msg,date}){
+ const W=1080,H=1350,c=document.createElement('canvas');
+ c.width=W; c.height=H;
+ const ctx=c.getContext('2d');
+ // Background gradient
+ const bg=ctx.createLinearGradient(0,0,W,H);
+ bg.addColorStop(0,'#065f40');
+ bg.addColorStop(.55,'#08734d');
+ bg.addColorStop(1,'#0d9665');
+ ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+ // Soft decorative glow
+ ctx.fillStyle='rgba(255,255,255,0.08)';
+ ctx.beginPath(); ctx.arc(140,170,220,0,Math.PI*2); ctx.fill();
+ ctx.beginPath(); ctx.arc(960,1180,260,0,Math.PI*2); ctx.fill();
+ // Glass card
+ const x=76,y=120,w=W-152,h=H-240,r=44;
+ ctx.fillStyle='rgba(255,255,255,0.95)';
+ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+ // Header pill
+ ctx.fillStyle='#e4f4eb';
+ ctx.beginPath(); ctx.roundRect(x+56,y+56,280,52,26); ctx.fill();
+ ctx.fillStyle='#08734d'; ctx.font='800 24px Manrope, sans-serif';
+ ctx.fillText('SAVASTALK · MENFESS',x+82,y+90);
+ // Date
+ ctx.fillStyle='#68786f'; ctx.font='600 24px "DM Sans", sans-serif';
+ ctx.textAlign='right';
+ ctx.fillText(date||'',x+w-56,y+90);
+ ctx.textAlign='left';
+ // Recipient badge ("Untuk: ...")
+ const toText=`Untuk: ${to||'Umum'}`;
+ ctx.font='700 28px "DM Sans", sans-serif';
+ const toW=Math.min(w-112,ctx.measureText(toText).width+56);
+ ctx.fillStyle='#e4f4eb';
+ ctx.beginPath(); ctx.roundRect(x+56,y+148,toW,58,29); ctx.fill();
+ ctx.fillStyle='#08734d';
+ ctx.fillText(toText,x+84,y+187,toW-56);
+ // Message text
+ ctx.fillStyle='#172b22';
+ ctx.font='700 42px "DM Sans", sans-serif';
+ const lines=wrapCanvasText(ctx,msg,w-112).slice(0,11);
+ let curY=y+285;
+ lines.forEach(line=>{ctx.fillText(line,x+56,curY); curY+=62;});
+ // Divider & sender
+ ctx.strokeStyle='#dfe9e1'; ctx.lineWidth=2;
+ ctx.beginPath(); ctx.moveTo(x+56,y+h-155); ctx.lineTo(x+w-56,y+h-155); ctx.stroke();
+ ctx.fillStyle='#68786f'; ctx.font='600 24px "DM Sans", sans-serif';
+ ctx.fillText('Dari',x+56,y+h-104);
+ ctx.fillStyle='#172b22'; ctx.font='800 32px Manrope, sans-serif';
+ ctx.fillText(name||'Anonim',x+56,y+h-62,w-380);
+ // Footer branding
+ ctx.textAlign='right';
+ ctx.fillStyle='#08734d'; ctx.font='800 24px Manrope, sans-serif';
+ ctx.fillText('SMPN 141 Jakarta',x+w-56,y+h-64);
+ ctx.textAlign='left';
+ const blob=await new Promise(res=>c.toBlob(res,'image/png'));
+ if(!blob) throw new Error('Gagal membuat gambar.');
+ const file=new File([blob],'savastalk-menfess.png',{type:'image/png'});
+ if(navigator.canShare && navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:'Menfess Savastalk'}); return;}
+  catch(err){if(err.name==='AbortError')return;}
+ }
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url; a.download='savastalk-menfess.png';
+ document.body.appendChild(a); a.click(); a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ toast('Gambar menfess disimpan!');
+}
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('.share-mf-img'); if(!btn)return;
+ btn.disabled=true;
+ try{
+  await shareMenfessAsImage({name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date});
+ }catch{toast('Gagal membuat gambar menfess.');}
+ finally{btn.disabled=false;}
+});
