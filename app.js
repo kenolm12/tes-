@@ -700,76 +700,398 @@ $('#myTickets')?.addEventListener('click',e=>{
 });
 renderMyTickets();
 
-// Share Menfess sebagai gambar PNG
+// Share Menfess sebagai gambar PNG (desain kartu pos estetik 1080x1350)
 function wrapCanvasText(ctx,text,maxWidth){
  const lines=[];
  String(text||'').split('\n').forEach(para=>{
   const words=para.split(/\s+/).filter(Boolean);
   if(!words.length){lines.push('');return;}
   let line='';
-  words.forEach(w=>{
-   const test=line?line+' '+w:w;
-   if(ctx.measureText(test).width>maxWidth && line){lines.push(line);line=w;}
-   else line=test;
-  });
+  const pushWord=w=>{
+   if(ctx.measureText(w).width<=maxWidth){
+    const test=line?line+' '+w:w;
+    if(ctx.measureText(test).width>maxWidth && line){lines.push(line);line=w;}
+    else line=test;
+    return;
+   }
+   // Pecah kata super panjang supaya tidak keluar dari kartu
+   if(line){lines.push(line);line='';}
+   let chunk='';
+   for(const ch of w){
+    if(ctx.measureText(chunk+ch).width>maxWidth && chunk){lines.push(chunk);chunk=ch;}
+    else chunk+=ch;
+   }
+   line=chunk;
+  };
+  words.forEach(pushWord);
   if(line)lines.push(line);
  });
  return lines;
 }
-async function shareMenfessAsImage({name,to,msg,date}){
+function drawSparkle(ctx,cx,cy,size,color){
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ for(let i=0;i<8;i++){
+  const r=i%2===0?size:size*0.32;
+  const a=(Math.PI/4)*i-Math.PI/2;
+  if(i===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+  else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+ }
+ ctx.closePath(); ctx.fill();
+ ctx.restore();
+}
+function drawSavaEmblem(ctx,x,y,size){
+ ctx.save();
+ ctx.translate(x,y);
+ const s=size/128;
+ ctx.scale(s,s);
+ const g=ctx.createLinearGradient(15,12,112,116);
+ g.addColorStop(0,'#0b9565'); g.addColorStop(1,'#075438');
+ ctx.fillStyle=g;
+ ctx.beginPath(); ctx.roundRect(4,4,120,120,34); ctx.fill();
+ ctx.strokeStyle='#fff'; ctx.lineWidth=6.5; ctx.lineJoin='round';
+ ctx.beginPath();
+ ctx.moveTo(29,38); ctx.quadraticCurveTo(29,23,44,23); ctx.lineTo(84,23);
+ ctx.quadraticCurveTo(99,23,99,38); ctx.lineTo(99,67);
+ ctx.quadraticCurveTo(99,82,84,82); ctx.lineTo(61,82); ctx.lineTo(43,98);
+ ctx.lineTo(43,82); ctx.quadraticCurveTo(29,82,29,67); ctx.closePath();
+ ctx.stroke();
+ ctx.fillStyle='#b9f1d0';
+ ctx.beginPath();
+ ctx.moveTo(63,68); ctx.bezierCurveTo(62,50,73,39,92,37);
+ ctx.bezierCurveTo(91,56,81,68,63,68); ctx.closePath(); ctx.fill();
+ ctx.strokeStyle='#fff'; ctx.lineWidth=4.5; ctx.lineCap='round';
+ ctx.beginPath(); ctx.moveTo(62,69); ctx.quadraticCurveTo(72,56,85,46); ctx.stroke();
+ ctx.lineWidth=5.5;
+ ctx.beginPath(); ctx.moveTo(44,51); ctx.lineTo(56,51); ctx.moveTo(44,63); ctx.lineTo(53,63); ctx.stroke();
+ ctx.restore();
+}
+function drawPostalStamp(ctx,cx,cy,r){
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.rotate(-0.14);
+ ctx.strokeStyle='rgba(8,115,77,0.34)';
+ ctx.fillStyle='rgba(8,115,77,0.48)';
+ ctx.lineWidth=2.5;
+ ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+ ctx.setLineDash([4,4]);
+ ctx.lineWidth=1.8;
+ ctx.beginPath(); ctx.arc(0,0,r-9,0,Math.PI*2); ctx.stroke();
+ ctx.setLineDash([]);
+ ctx.textAlign='center'; ctx.textBaseline='middle';
+ ctx.font='800 13px Manrope, sans-serif';
+ ctx.fillText('SAVATSA',0,-11);
+ ctx.font='800 19px Manrope, sans-serif';
+ ctx.fillText('141',0,8);
+ ctx.font='700 10px "DM Sans", sans-serif';
+ ctx.fillText('★ JKT ★',0,24);
+ ctx.restore();
+}
+function fitTextLine(ctx,text,maxWidth){
+ const raw=String(text||'');
+ if(ctx.measureText(raw).width<=maxWidth)return raw;
+ let out=raw;
+ while(out.length>1 && ctx.measureText(out+'…').width>maxWidth) out=out.slice(0,-1);
+ return out.trimEnd()+'…';
+}
+async function fetchSpotifyMeta(spotifyUrl){
+ if(!spotifyUrl)return null;
+ const fallback={title:'Lagu Spotify Disertakan',artist:'Putar di halaman Menfess Savastalk'};
+ try{
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),2200);
+  const res=await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(spotifyUrl)}`,{signal:ctrl.signal});
+  clearTimeout(timer);
+  if(!res.ok)return fallback;
+  const data=await res.json();
+  const title=(data.title||'').trim();
+  const author=(data.author_name||'Spotify').trim();
+  return title?{title,artist:author}:fallback;
+ }catch{
+  return fallback;
+ }
+}
+async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
+ if(document.fonts?.ready){
+  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))]);}catch{}
+ }
+ const trackMeta=spotifyUrl?await fetchSpotifyMeta(spotifyUrl):null;
  const W=1080,H=1350,c=document.createElement('canvas');
  c.width=W; c.height=H;
  const ctx=c.getContext('2d');
- // Background gradient
+
+ // 1. Rich emerald & gold atmospheric background
  const bg=ctx.createLinearGradient(0,0,W,H);
- bg.addColorStop(0,'#065f40');
- bg.addColorStop(.55,'#08734d');
- bg.addColorStop(1,'#0d9665');
+ bg.addColorStop(0,'#043f2b');
+ bg.addColorStop(.48,'#076b48');
+ bg.addColorStop(1,'#0d9262');
  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
- // Soft decorative glow
- ctx.fillStyle='rgba(255,255,255,0.08)';
- ctx.beginPath(); ctx.arc(140,170,220,0,Math.PI*2); ctx.fill();
- ctx.beginPath(); ctx.arc(960,1180,260,0,Math.PI*2); ctx.fill();
- // Glass card
- const x=76,y=120,w=W-152,h=H-240,r=44;
- ctx.fillStyle='rgba(255,255,255,0.95)';
- ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
- // Header pill
- ctx.fillStyle='#e4f4eb';
- ctx.beginPath(); ctx.roundRect(x+56,y+56,280,52,26); ctx.fill();
- ctx.fillStyle='#08734d'; ctx.font='800 24px Manrope, sans-serif';
- ctx.fillText('SAVASTALK · MENFESS',x+82,y+90);
- // Date
- ctx.fillStyle='#68786f'; ctx.font='600 24px "DM Sans", sans-serif';
- ctx.textAlign='right';
- ctx.fillText(date||'',x+w-56,y+90);
+
+ const orb1=ctx.createRadialGradient(130,140,20,130,140,420);
+ orb1.addColorStop(0,'rgba(116,232,179,0.28)'); orb1.addColorStop(1,'rgba(116,232,179,0)');
+ ctx.fillStyle=orb1; ctx.fillRect(0,0,W,H);
+
+ const orb2=ctx.createRadialGradient(970,1180,30,970,1180,460);
+ orb2.addColorStop(0,'rgba(217,164,65,0.26)'); orb2.addColorStop(1,'rgba(217,164,65,0)');
+ ctx.fillStyle=orb2; ctx.fillRect(0,0,W,H);
+
+ // Subtle dot grid texture
+ ctx.fillStyle='rgba(255,255,255,0.06)';
+ for(let gx=48;gx<W;gx+=48){
+  for(let gy=48;gy<H;gy+=48){
+   ctx.beginPath(); ctx.arc(gx,gy,1.6,0,Math.PI*2); ctx.fill();
+  }
+ }
+
+ // Decorative arcs & sparkles in background
+ ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=2;
+ ctx.beginPath(); ctx.arc(980,150,240,0,Math.PI*2); ctx.stroke();
+ ctx.beginPath(); ctx.arc(980,150,185,0,Math.PI*2); ctx.stroke();
+ ctx.beginPath(); ctx.arc(90,1220,210,0,Math.PI*2); ctx.stroke();
+ drawSparkle(ctx,118,88,16,'rgba(232,189,101,0.72)');
+ drawSparkle(ctx,970,220,13,'rgba(185,241,208,0.65)');
+ drawSparkle(ctx,96,1135,12,'rgba(185,241,208,0.55)');
+ drawSparkle(ctx,956,1252,18,'rgba(232,189,101,0.65)');
+
+ // 2. Layered tilted back-card for physical stationery depth
+ const x=84,y=116,w=W-168,h=H-236,r=46;
+ ctx.save();
+ ctx.translate(W/2,H/2);
+ ctx.rotate(-0.028);
+ ctx.fillStyle='rgba(228,244,235,0.22)';
+ ctx.beginPath(); ctx.roundRect(-w/2-6,-h/2+10,w+12,h,r+4); ctx.fill();
+ ctx.restore();
+
+ // 3. Main postcard surface rendered on offscreen canvas so ticket notches are true cutouts
+ const cardC=document.createElement('canvas');
+ cardC.width=W; cardC.height=H;
+ const k=cardC.getContext('2d');
+ const footerY=y+h-172;
+ const padX=60;
+
+ k.save();
+ k.beginPath(); k.roundRect(x,y,w,h,r); k.clip();
+
+ // Subtle tinted background inside main card
+ const cardGlow=k.createLinearGradient(x,y,x+w,y+h);
+ cardGlow.addColorStop(0,'#ffffff');
+ cardGlow.addColorStop(.72,'#f8fcf9');
+ cardGlow.addColorStop(1,'#edf6f0');
+ k.fillStyle=cardGlow; k.fillRect(x,y,w,h);
+
+ // Top accent gradient bar
+ const bar=k.createLinearGradient(x,y,x+w,y);
+ bar.addColorStop(0,'#08734d');
+ bar.addColorStop(.6,'#0d9665');
+ bar.addColorStop(1,'#d9a441');
+ k.fillStyle=bar; k.fillRect(x,y,w,14);
+
+ // Faint corner watermark orbs inside card
+ k.fillStyle='rgba(13,150,101,0.045)';
+ k.beginPath(); k.arc(x+w-40,y+40,180,0,Math.PI*2); k.fill();
+ k.beginPath(); k.arc(x+20,y+h-190,150,0,Math.PI*2); k.fill();
+
+ // Footer background tint
+ k.fillStyle='#f1f8f3';
+ k.fillRect(x,footerY,w,172);
+
+ // 4. Header: vector emblem + Savastalk title + auto-fit MENFESS pill + Date
+ drawSavaEmblem(k,x+padX,y+54,58);
+ k.textBaseline='alphabetic'; k.textAlign='left';
+ k.fillStyle='#172b22'; k.font='800 30px Manrope, sans-serif';
+ k.fillText('Savastalk',x+padX+74,y+81);
+ k.font='800 16px "DM Sans", sans-serif';
+ const tagText='MENFESS';
+ const tagW=k.measureText(tagText).width+26;
+ k.fillStyle='#e1f3e8';
+ k.beginPath(); k.roundRect(x+padX+74,y+90,tagW,24,12); k.fill();
+ k.fillStyle='#08734d';
+ k.fillText(tagText,x+padX+87,y+107);
+
+ // Date pill on right
+ const dateStr=date||new Date().toLocaleDateString('id-ID');
+ k.font='700 21px "DM Sans", sans-serif';
+ const dateW=k.measureText(dateStr).width+36;
+ k.fillStyle='#f0f5f2';
+ k.beginPath(); k.roundRect(x+w-padX-dateW,y+62,dateW,44,22); k.fill();
+ k.strokeStyle='#dce8e0'; k.lineWidth=1.5;
+ k.stroke();
+ k.fillStyle='#55685d'; k.textAlign='center';
+ k.fillText(dateStr,x+w-padX-dateW/2,y+91);
+ k.textAlign='left';
+
+ // 5. Recipient postcard band + postal stamp
+ const bandY=y+146,bandH=118,bandW=w-padX*2;
+ k.fillStyle='#f2faf5';
+ k.beginPath(); k.roundRect(x+padX,bandY,bandW,bandH,26); k.fill();
+ k.strokeStyle='#cde6d6'; k.lineWidth=2;
+ k.stroke();
+ k.fillStyle='#08734d';
+ k.fillRect(x+padX+22,bandY+26,6,bandH-52);
+ k.fillStyle='#5c7466'; k.font='800 17px "DM Sans", sans-serif';
+ k.fillText('UNTUK',x+padX+46,bandY+48);
+ k.fillStyle='#102a1e'; k.font='800 34px Manrope, sans-serif';
+ k.fillText(fitTextLine(k,to||'Umum',bandW-195),x+padX+46,bandY+90);
+ drawPostalStamp(k,x+padX+bandW-70,bandY+bandH/2,44);
+
+ // 6. Message showcase zone (dynamically sized & vertically centered!)
+ const msgTop=bandY+bandH+26;
+ const spotifyH=trackMeta?114:0;
+ const spotifyGap=trackMeta?32:0;
+ const msgBottom=footerY-28-spotifyH-spotifyGap;
+ const zoneH=msgBottom-msgTop;
+ const maxMsgW=w-padX*2-48;
+ const cleanMsg=String(msg||'').trim();
+ const len=cleanMsg.length;
+
+ // Soft decorative stationery box
+ const innerBoxY=msgTop+8,innerBoxH=zoneH-16;
+ k.fillStyle='rgba(255,255,255,0.72)';
+ k.beginPath(); k.roundRect(x+padX,innerBoxY,w-padX*2,innerBoxH,28); k.fill();
+ k.strokeStyle='rgba(205,230,214,0.75)'; k.lineWidth=1.5;
+ k.stroke();
+
+ // Pick ideal font size based on message length so short text feels bold & full
+ let fontSize=len<=20?76:len<=55?60:len<=110?48:len<=175?41:36;
+ let lineHeight=Math.round(fontSize*1.32);
+ k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
+ let lines=wrapCanvasText(k,cleanMsg,maxMsgW);
+ while(fontSize>28 && (lines.length*lineHeight>innerBoxH-128 || lines.length>10)){
+  fontSize-=4;
+  lineHeight=Math.round(fontSize*1.32);
+  k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
+  lines=wrapCanvasText(k,cleanMsg,maxMsgW);
+ }
+ lines=lines.slice(0,11);
+
+ // Opening & closing oversized decorative quotes
+ k.fillStyle='rgba(13,150,101,0.13)';
+ k.font='800 170px Georgia, serif';
+ k.textAlign='left'; k.textBaseline='top';
+ k.fillText('“',x+padX+26,innerBoxY-6);
+ k.textAlign='right'; k.textBaseline='bottom';
+ k.fillText('”',x+w-padX-26,innerBoxY+innerBoxH+28);
+
+ // Subtle sparkle accents inside the quote area
+ drawSparkle(k,x+w-padX-54,innerBoxY+52,14,'rgba(217,164,65,0.78)');
+ drawSparkle(k,x+padX+56,innerBoxY+innerBoxH-48,11,'rgba(13,150,101,0.48)');
+
+ // Centered message text with subtle accent bar for short notes
+ const totalTextH=lines.length*lineHeight;
+ const isShort=lines.length<=3;
+ k.fillStyle='#14281f';
+ k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
+ k.textAlign=isShort?'center':'left';
+ k.textBaseline='middle';
+ const startY=innerBoxY+innerBoxH/2-totalTextH/2+lineHeight/2;
+ const textX=isShort?x+w/2:x+padX+42;
+ lines.forEach((line,i)=>{
+  k.fillText(line,textX,startY+i*lineHeight);
+ });
+
+ if(isShort){
+  const accentW=86,accentY=Math.min(innerBoxY+innerBoxH-42,startY+lines.length*lineHeight+6);
+  const ag=k.createLinearGradient(x+w/2-accentW/2,0,x+w/2+accentW/2,0);
+  ag.addColorStop(0,'#08734d'); ag.addColorStop(1,'#d9a441');
+  k.fillStyle=ag;
+  k.beginPath(); k.roundRect(x+w/2-accentW/2,accentY,accentW,6,3); k.fill();
+ }
+ k.textAlign='left'; k.textBaseline='alphabetic';
+
+ // 7. Optional Spotify mini player card
+ if(trackMeta){
+  const sy=footerY-28-spotifyH,sx=x+padX,sw=w-padX*2;
+  const sg=k.createLinearGradient(sx,sy,sx+sw,sy+spotifyH);
+  sg.addColorStop(0,'#172620'); sg.addColorStop(1,'#0f1c17');
+  k.fillStyle=sg;
+  k.beginPath(); k.roundRect(sx,sy,sw,spotifyH,26); k.fill();
+  // Vinyl disc icon
+  const vx=sx+56,vy=sy+spotifyH/2;
+  k.fillStyle='#0d9665';
+  k.beginPath(); k.arc(vx,vy,33,0,Math.PI*2); k.fill();
+  k.strokeStyle='rgba(255,255,255,0.2)'; k.lineWidth=1.5;
+  k.beginPath(); k.arc(vx,vy,26,0,Math.PI*2); k.stroke();
+  k.fillStyle='#10241c';
+  k.beginPath(); k.arc(vx,vy,19,0,Math.PI*2); k.fill();
+  k.fillStyle='#d9a441';
+  k.beginPath(); k.arc(vx,vy,8,0,Math.PI*2); k.fill();
+  // Track text
+  k.fillStyle='#69d6a2'; k.font='800 15px "DM Sans", sans-serif';
+  k.fillText('LAGU PILIHAN · SPOTIFY',sx+108,sy+38);
+  k.fillStyle='#ffffff'; k.font='800 26px Manrope, sans-serif';
+  k.fillText(fitTextLine(k,trackMeta.title,sw-210),sx+108,sy+69);
+  k.fillStyle='rgba(237,245,239,0.72)'; k.font='600 19px "DM Sans", sans-serif';
+  k.fillText(fitTextLine(k,trackMeta.artist,sw-210),sx+108,sy+96);
+  // Equalizer bars on right
+  const barHeights=[18,32,44,26,36];
+  k.fillStyle='#69d6a2';
+  barHeights.forEach((bh,idx)=>{
+   const bx=sx+sw-78+idx*11;
+   k.beginPath(); k.roundRect(bx,vy-bh/2,6,bh,3); k.fill();
+  });
+ }
+
+ // 8. Dashed ticket divider line
+ k.save();
+ k.setLineDash([10,10]);
+ k.strokeStyle='#c8ddd0'; k.lineWidth=2.5;
+ k.beginPath(); k.moveTo(x+32,footerY); k.lineTo(x+w-32,footerY); k.stroke();
+ k.restore();
+
+ // 9. Footer: Sender avatar + Dari + School branding
+ const sender=String(name||'Anonim').trim()||'Anonim';
+ const initial=(sender[0]||'A').toUpperCase();
+ const avX=x+padX+36,avY=footerY+86;
+ const avGrad=k.createLinearGradient(avX-34,avY-34,avX+34,avY+34);
+ avGrad.addColorStop(0,'#08734d'); avGrad.addColorStop(1,'#14b178');
+ k.fillStyle=avGrad;
+ k.beginPath(); k.arc(avX,avY,34,0,Math.PI*2); k.fill();
+ k.fillStyle='#fff'; k.font='800 30px Manrope, sans-serif';
+ k.textAlign='center'; k.textBaseline='middle';
+ k.fillText(initial,avX,avY+1);
+
+ k.textAlign='left'; k.textBaseline='alphabetic';
+ k.fillStyle='#5c7466'; k.font='800 16px "DM Sans", sans-serif';
+ k.fillText('DARI',x+padX+88,footerY+72);
+ k.fillStyle='#14281f'; k.font='800 32px Manrope, sans-serif';
+ k.fillText(fitTextLine(k,sender,w-padX*2-360),x+padX+88,footerY+109);
+
+ k.textAlign='right';
+ k.fillStyle='#08734d'; k.font='800 24px Manrope, sans-serif';
+ k.fillText('SMPN 141 Jakarta',x+w-padX,footerY+80);
+ k.fillStyle='#68786f'; k.font='600 17px "DM Sans", sans-serif';
+ k.fillText('Suara siswa, aksi bersama.',x+w-padX,footerY+108);
+ k.textAlign='left';
+ k.restore();
+
+ // True transparent side ticket notches cut out of the postcard
+ k.save();
+ k.globalCompositeOperation='destination-out';
+ k.beginPath(); k.arc(x,footerY,20,0,Math.PI*2); k.fill();
+ k.beginPath(); k.arc(x+w,footerY,20,0,Math.PI*2); k.fill();
+ k.restore();
+
+ // Composite notched postcard onto main background with deep soft shadow
+ ctx.save();
+ ctx.shadowColor='rgba(2,28,18,0.34)';
+ ctx.shadowBlur=64;
+ ctx.shadowOffsetY=26;
+ ctx.drawImage(cardC,0,0);
+ ctx.restore();
+
+ // 10. Outer bottom watermark
+ ctx.textAlign='center';
+ ctx.fillStyle='rgba(235,250,242,0.82)';
+ ctx.font='700 22px "DM Sans", sans-serif';
+ ctx.fillText('SAVASTALK  ·  SEBARKAN HAL BAIK DI SAVATSA',W/2,H-58);
  ctx.textAlign='left';
- // Recipient badge ("Untuk: ...")
- const toText=`Untuk: ${to||'Umum'}`;
- ctx.font='700 28px "DM Sans", sans-serif';
- const toW=Math.min(w-112,ctx.measureText(toText).width+56);
- ctx.fillStyle='#e4f4eb';
- ctx.beginPath(); ctx.roundRect(x+56,y+148,toW,58,29); ctx.fill();
- ctx.fillStyle='#08734d';
- ctx.fillText(toText,x+84,y+187,toW-56);
- // Message text
- ctx.fillStyle='#172b22';
- ctx.font='700 42px "DM Sans", sans-serif';
- const lines=wrapCanvasText(ctx,msg,w-112).slice(0,11);
- let curY=y+285;
- lines.forEach(line=>{ctx.fillText(line,x+56,curY); curY+=62;});
- // Divider & sender
- ctx.strokeStyle='#dfe9e1'; ctx.lineWidth=2;
- ctx.beginPath(); ctx.moveTo(x+56,y+h-155); ctx.lineTo(x+w-56,y+h-155); ctx.stroke();
- ctx.fillStyle='#68786f'; ctx.font='600 24px "DM Sans", sans-serif';
- ctx.fillText('Dari',x+56,y+h-104);
- ctx.fillStyle='#172b22'; ctx.font='800 32px Manrope, sans-serif';
- ctx.fillText(name||'Anonim',x+56,y+h-62,w-380);
- // Footer branding
- ctx.textAlign='right';
- ctx.fillStyle='#08734d'; ctx.font='800 24px Manrope, sans-serif';
- ctx.fillText('SMPN 141 Jakarta',x+w-56,y+h-64);
- ctx.textAlign='left';
+
+ return c;
+}
+async function shareMenfessAsImage(payload){
+ const c=await buildMenfessCanvas(payload);
  const blob=await new Promise(res=>c.toBlob(res,'image/png'));
  if(!blob) throw new Error('Gagal membuat gambar.');
  const file=new File([blob],'savastalk-menfess.png',{type:'image/png'});
@@ -787,8 +1109,10 @@ async function shareMenfessAsImage({name,to,msg,date}){
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('.share-mf-img'); if(!btn)return;
  btn.disabled=true;
+ const prev=btn.innerHTML;
+ btn.textContent='Menyiapkan...';
  try{
-  await shareMenfessAsImage({name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date});
+  await shareMenfessAsImage({name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date,spotifyUrl:btn.dataset.spotify||''});
  }catch{toast('Gagal membuat gambar menfess.');}
- finally{btn.disabled=false;}
+ finally{btn.innerHTML=prev;btn.disabled=false;}
 });
