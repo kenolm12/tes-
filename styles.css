@@ -467,3 +467,33 @@ body.dark .notif-del:hover{background:rgba(220,38,38,.2);color:#fca5a5}
 .theme-icon{width:19px;height:19px;margin:auto}
 .inline-icon{width:1.05em;height:1.05em;display:inline-block;vertical-align:-.13em;color:var(--green)}
 .notice>.inline-icon{margin-right:3px}
+
+/* Menfess recipient badge */
+.post-to-row{margin-bottom:8px}
+.post-to-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:.74rem;font-weight:700}
+
+/* Tentang Savastalk multi-section layout */
+.about-stack{display:grid;gap:18px}
+.about-hero h3{font:800 clamp(1.6rem,3vw,2.15rem) Manrope,sans-serif;letter-spacing:-.8px;margin:12px 0 8px}
+.about-lead{font-size:1rem;line-height:1.7;margin-bottom:16px}
+.about-lead b{color:var(--ink)}
+.about-chips{display:flex;flex-wrap:wrap;gap:9px}
+.about-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:.8rem;font-weight:700;border:1px solid color-mix(in srgb,var(--green) 16%,transparent)}
+.about-chip .sava-icon{width:16px;height:16px}
+.about-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.about-card{display:flex;flex-direction:column;gap:8px}
+.about-card h4,.about-subhead,.about-cta h4{font:800 1.15rem Manrope,sans-serif;margin:0}
+.about-subhead{margin:12px 0 16px}
+.about-card p,.about-pillar p,.about-step p,.about-cta p{margin:0;color:var(--muted);font-size:.91rem;line-height:1.65}
+.about-icon{width:46px;height:46px;border-radius:15px;background:var(--green-soft);color:var(--green);display:grid;place-items:center;flex:0 0 auto;margin-bottom:4px}
+.about-icon .sava-icon{width:23px;height:23px}
+.about-pillar{display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--surface2)}
+.about-pillar h5{font:800 1rem Manrope,sans-serif;margin:0 0 5px;color:var(--ink)}
+.about-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.about-step{padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--surface2);display:flex;flex-direction:column;gap:6px}
+.about-step b{font:800 .98rem Manrope,sans-serif;color:var(--ink)}
+.about-step-top{display:flex;align-items:center;justify-content:space-between;color:var(--green);margin-bottom:4px}
+.about-step-num{width:28px;height:28px;border-radius:999px;background:var(--green);color:#fff;font:800 .82rem Manrope,sans-serif;display:grid;place-items:center}
+.about-cta{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,var(--green-soft),var(--glass-bg) 65%)}
+.about-cta-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:760px){.about-grid,.about-steps{grid-template-columns:1fr}.about-cta-actions{width:100%}.about-cta-actions .btn{flex:1}}

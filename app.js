@@ -138,7 +138,7 @@ $('#menfessForm').addEventListener('submit',async e=>{
   const rawSpotify=$('#mfSpotify').value.trim();
   const spotify=rawSpotify?spotifyTrackUrl(rawSpotify):null;
   if(rawSpotify&&!spotify) throw new Error('Link harus berupa tautan lagu Spotify yang valid.');
-  const item={name:$('#mfName').value.trim()||'Anonim',message:$('#mfMessage').value.trim(),spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
+  const item={name:$('#mfName').value.trim()||'Anonim',to:($('#mfTo')?.value||'').trim()||'Umum',message:$('#mfMessage').value.trim(),spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
   if(!window.savaDB) throw new Error('Firebase belum siap.');
   await window.savaDB.addMenfess(item);
   save('jeda_mf',Date.now());cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
@@ -146,11 +146,11 @@ $('#menfessForm').addEventListener('submit',async e=>{
  finally{button.disabled=false;}
 });
 function renderMenfess(){
- const q=($('#mfSearch')?.value||'').toLowerCase(),items=cloudMenfess.filter(x=>(x.message+x.name).toLowerCase().includes(q));
+ const q=($('#mfSearch')?.value||'').toLowerCase(),items=cloudMenfess.filter(x=>(x.message+x.name+(x.to||'')).toLowerCase().includes(q));
  $('#postList').innerHTML=items.length?items.map(x=>{
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><p>${escapeHTML(x.message)}</p>${player}${x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:''}</article>`;
+  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}${x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:''}</article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
 function renderAdmin(){
@@ -340,7 +340,7 @@ $('#year').textContent=new Date().getFullYear();refresh();
 function renderAdminMenfess(){
  const list=document.getElementById('adminMenfessList');
  if(!list)return;
- list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)}</b><span class="status">${laporan.filter(i=>i===x.id).length?`<svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg> ${laporan.filter(i=>i===x.id).length} laporan`:'Menfess'}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
+ list.innerHTML=cloudMenfess.length?cloudMenfess.map(x=>`<article class="entry" data-mf-id="${escapeHTML(x.id||'')}"><div class="entry-head"><b>${escapeHTML(x.name)} <span class="hint">→ Untuk: ${escapeHTML(x.to||'Umum')}</span></b><span class="status">${laporan.filter(i=>i===x.id).length?`<svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg> ${laporan.filter(i=>i===x.id).length} laporan`:'Menfess'}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(new Date(x.date).toLocaleString('id-ID'))}</div><button type="button" class="btn danger delete-mf">Hapus menfess</button></article>`).join(''):'<div class="empty">Belum ada menfess.</div>';
 }
 let deleteDialogOpen=false;
 function confirmDelete(kind,custom){

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d6b4b">
 <title>Savastalk — Platform Aspirasi OSIS</title>
 
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <header><div class="wrap nav">
@@ -96,7 +96,8 @@
 <button class="mf-back" id="mfBackFromCompose" type="button">← Kembali</button>
 <h3>Kirim menfess</h3><p class="panel-sub">Bagikan pesan baik dan lagu yang ingin kamu sertakan.</p>
 <form id="menfessForm">
-<div class="field"><label for="mfName">Nama tampilan</label><textarea class="one-line" rows="1" autocomplete="off" id="mfName" maxlength="30" placeholder="Anonim / Nama panggilan"></textarea></div>
+<div class="field"><label for="mfName">Nama pengirim</label><textarea class="one-line" rows="1" autocomplete="off" id="mfName" maxlength="30" placeholder="Anonim / Nama panggilan"></textarea></div>
+<div class="field" style="margin-top:13px"><label for="mfTo">Untuk</label><textarea class="one-line" rows="1" autocomplete="off" id="mfTo" maxlength="40" placeholder="Contoh: Rizky 8A"></textarea><small class="hint">Ketik nama, kelas, atau pihak yang ingin kamu tuju.</small></div>
 <div class="field" style="margin-top:13px"><label for="mfMessage">Pesan kamu</label><textarea id="mfMessage" minlength="5" maxlength="240" required placeholder="Tulis apresiasi atau pesan positif..."></textarea></div>
 <div class="field" style="margin-top:13px"><label for="mfSpotify">Link Spotify (opsional)</label><textarea class="one-line" rows="1" autocomplete="off" id="mfSpotify" placeholder="https://open.spotify.com/track/..."></textarea><small class="hint">Tempel tautan lagu Spotify. Pemutar lagu akan ditampilkan bersama pesan.</small></div>
 <button class="btn primary" type="submit" style="margin-top:15px;width:100%">Kirim pesan</button>
@@ -115,7 +116,85 @@
 <div class="panel" id="osisDashboard" hidden><div class="adminbar"><span id="osisSignedInAs" class="hint"></span><button class="btn outline" id="osisLogoutBtn" type="button">Keluar</button><input class="searchbox" id="adminSearch" placeholder="Cari judul, kategori, atau kode tiket..."><select class="searchbox" id="adminStatusFilter" aria-label="Status"><option value="">Status: semua</option><option>Baru</option><option>Diproses</option><option>Selesai</option></select><select class="searchbox" id="adminCatFilter" aria-label="Kategori"><option value="">Kategori: semua</option><option>Fasilitas Sekolah</option><option>Akademik &amp; Pembelajaran</option><option>Ekstrakurikuler</option><option>Kebersihan &amp; Lingkungan</option><option>Acara &amp; Kegiatan</option><option>Lainnya</option></select><button class="btn outline" id="exportBtn">Ekspor CSV ↓</button></div><h3>Aspirasi masuk</h3><div id="adminList"></div><h3>Kelola Menfess</h3><div id="adminMenfessList"></div><div class="notice">Data aspirasi dan menfess diambil dari Firestore. Pastikan Firestore Rules sudah dipasang sesuai petunjuk.</div></div></div></section>
 </main>
 <section class="content page-view" data-page="tutorial" id="tutorial" style="padding-top:0"><div class="wrap"><div class="panel"><span class="eyebrow">Panduan penggunaan</span><h3>Tutorial Savastalk</h3><p class="panel-sub">Ikuti langkah-langkah berikut untuk menggunakan fitur Savastalk.</p><ol class="guide-list"><li><b>Buka menu Aspirasi.</b> Pilih halaman Aspirasi dari navigasi utama untuk menyampaikan ide, saran, kritik membangun, atau kendala di sekolah.</li><li><b>Isi formulir aspirasi.</b> Pilih kategori, tulis judul, lalu jelaskan aspirasi dengan bahasa yang jelas dan sopan.</li><li><b>Pilih identitas pengiriman.</b> Isi nama panggilan jika ingin, atau centang opsi anonim agar nama tidak ditampilkan pada catatan aspirasi.</li><li><b>Kirim aspirasi.</b> Tekan tombol kirim dan tunggu pemberitahuan bahwa aspirasi berhasil dikirim.</li><li><b>Simpan kode tiket.</b> Setelah berhasil, kode tiket akan ditampilkan. Simpan kode tersebut agar kamu bisa mengecek laporan kembali.</li><li><b>Lacak perkembangan laporan.</b> Buka menu Lacak Pesan, masukkan kode tiket, lalu tekan tombol Lacak tiket untuk melihat status dan tanggapan OSIS.</li><li><b>Gunakan Menfess secara positif.</b> Buka menu Menfess untuk mengirim apresiasi atau pesan baik, maupun membaca pesan yang telah dibagikan.</li></ol><a class="btn secondary" href="#aspirasi">Mulai kirim aspirasi →</a></div></div></section>
-<section class="content page-view" data-page="keterangan" id="keterangan" style="padding-top:0"><div class="wrap"><div class="panel"><span class="eyebrow">Mengenal platform</span><h3>Tentang Savastalk</h3><p class="panel-sub">Savastalk merupakan platform aspirasi dan komunikasi positif yang ditujukan bagi siswa SMPN 141 Jakarta. Platform ini menjadi ruang bagi siswa untuk menyampaikan ide, saran, kritik yang membangun, maupun kendala yang mereka temui di lingkungan sekolah. Savastalk dibuat agar suara siswa dapat disampaikan dengan lebih mudah, tertata, dan nyaman. Tujuan utamanya adalah membantu membangun komunikasi dua arah antara siswa dan OSIS. Melalui fitur aspirasi, siswa dapat mengirim masukan dan memperoleh kode tiket untuk memantau perkembangan laporannya. Fitur Menfess berfungsi sebagai tempat berbagi apresiasi, dukungan, dan pesan positif kepada warga sekolah. Informasi status serta tanggapan laporan membantu siswa mengetahui tindak lanjut yang diberikan. Dengan demikian, Savastalk diharapkan mendorong partisipasi siswa dan ikut menciptakan lingkungan sekolah yang lebih terbuka, peduli, dan baik.</p></div></div></section>
+<section class="content page-view" data-page="keterangan" id="keterangan" style="padding-top:0"><div class="wrap"><div class="about-stack">
+  <div class="panel about-hero">
+    <span class="eyebrow"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg> Mengenal platform</span>
+    <h3>Tentang Savastalk</h3>
+    <p class="panel-sub about-lead">Savastalk adalah platform aspirasi dan komunikasi positif untuk siswa <b>SMPN 141 Jakarta</b>. Ruang yang dibuat agar ide, saran, kritik membangun, dan apresiasi bisa tersampaikan dengan mudah, tertata, dan nyaman.</p>
+    <div class="about-chips">
+      <span class="about-chip"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-4 7 4v12"/><path d="M9 21v-6h6v6"/></svg> SMPN 141 Jakarta</span>
+      <span class="about-chip"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Komunikasi 2 Arah</span>
+      <span class="about-chip"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Aman &amp; Tertata</span>
+    </div>
+  </div>
+
+  <div class="about-grid">
+    <article class="panel about-card">
+      <div class="about-icon"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></div>
+      <h4>Tujuan Utama</h4>
+      <p>Membangun jembatan komunikasi dua arah antara siswa dan OSIS agar setiap masukan maupun kendala di lingkungan sekolah dapat ditampung dan ditindaklanjuti secara jelas.</p>
+    </article>
+    <article class="panel about-card">
+      <div class="about-icon"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 15C3 15 3 7 3 5c8 0 10 4 9 10zm0-3c0-7 4-9 9-9 0 6-3 10-9 9z"/></svg></div>
+      <h4>Budaya Sekolah Positif</h4>
+      <p>Mendorong partisipasi aktif siswa untuk ikut peduli terhadap sekolah, sekaligus menjaga suasana yang saling menghargai, terbuka, dan mendukung satu sama lain.</p>
+    </article>
+  </div>
+
+  <div class="panel">
+    <span class="eyebrow"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Dua Pilar Fitur</span>
+    <h4 class="about-subhead">Apa saja yang ada di Savastalk?</h4>
+    <div class="about-grid">
+      <div class="about-pillar">
+        <div class="about-icon"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 8v2m0 2v2m0 2v2"/></svg></div>
+        <div>
+          <h5>Aspirasi &amp; Kode Tiket</h5>
+          <p>Kirim ide, saran, kritik membangun, atau laporan kendala (bisa anonim). Setiap kiriman mendapat kode tiket unik untuk memantau status dan tanggapan resmi dari OSIS.</p>
+        </div>
+      </div>
+      <div class="about-pillar">
+        <div class="about-icon"><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></div>
+        <div>
+          <h5>Menfess Sekolah</h5>
+          <p>Tempat berbagi apresiasi, semangat, dan pesan positif untuk warga SAVATSA. Kamu juga bisa menyertakan tautan lagu Spotify agar pesanmu makin berkesan.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <span class="eyebrow"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg> Alur Singkat</span>
+    <h4 class="about-subhead">Bagaimana prosesnya berjalan?</h4>
+    <div class="about-steps">
+      <div class="about-step">
+        <div class="about-step-top"><span class="about-step-num">1</span><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+        <b>Tulis &amp; Kirim</b>
+        <p>Sampaikan aspirasi atau menfess dengan bahasa yang sopan dan jelas.</p>
+      </div>
+      <div class="about-step">
+        <div class="about-step-top"><span class="about-step-num">2</span><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></div>
+        <b>Pantau Status</b>
+        <p>Simpan kode tiket aspirasi untuk mengecek perkembangan laporan kapan saja.</p>
+      </div>
+      <div class="about-step">
+        <div class="about-step-top"><span class="about-step-num">3</span><svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></div>
+        <b>Tindak Lanjut OSIS</b>
+        <p>OSIS meninjau masukan dan memberikan tanggapan agar perubahan nyata terjadi.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel about-cta">
+    <div>
+      <h4>Siap ikut berkontribusi?</h4>
+      <p>Suaramu dan pesan positifmu berarti untuk menjadikan SMPN 141 Jakarta lebih baik.</p>
+    </div>
+    <div class="about-cta-actions">
+      <a class="btn primary" href="#aspirasi">Kirim Aspirasi →</a>
+      <a class="btn secondary" href="#menfess">Buka Menfess</a>
+    </div>
+  </div>
+</div></div></section>
 <section class="content page-view" data-page="peraturan" id="peraturan" style="padding-top:0"><div class="wrap"><div class="panel"><span class="eyebrow">Aturan komunitas</span><h3>PERHATIAN!</h3><p class="panel-sub">Mohon baca dan ikuti aturan penggunaan Savastalk berikut ini.</p><ol class="rules-list"><li><b>Gunakan bahasa yang sopan.</b> Sampaikan pendapat tanpa menghina atau merendahkan orang lain.</li><li><b>Dilarang melakukan perundungan.</b> Jangan mengirim ancaman, ujaran kebencian, atau pesan yang menyerang seseorang.</li><li><b>Jaga privasi.</b> Jangan membagikan nomor telepon, alamat, kata sandi, foto pribadi, atau data pribadi siapa pun.</li><li><b>Berikan informasi yang bertanggung jawab.</b> Hindari fitnah, hoaks, spam, dan tuduhan yang tidak dapat dipertanggungjawabkan.</li><li><b>Gunakan Menfess untuk hal positif.</b> Kirim apresiasi, dukungan, atau pesan yang membangun.</li><li><b>Pahami batas privasi.</b> Jangan menuliskan hal yang tidak ingin dibaca oleh pengelola website atau pihak yang berwenang.</li></ol><p class="rules-note">Dengan menggunakan Savastalk, kamu menyatakan sudah membaca dan bersedia mengikuti aturan di atas.</p></div></div></section>
 <footer><div class="wrap foot"><div><b>Savastalk</b><br>Suara siswa, aksi bersama.</div><div>Platform Aspirasi OSIS · SMPN 141 Jakarta<br>© <span id="year"></span> Savastalk</div></div></footer>
 <div class="toast" id="toast"></div>
@@ -144,6 +223,6 @@
   });
 })();
 </script>
-  <script src="app.js?v=10" defer></script>
-  <script type="module" src="firebase.js?v=7"></script>
+  <script src="app.js?v=11" defer></script>
+  <script type="module" src="firebase.js?v=8"></script>
 </body></html>

@@ -22,13 +22,13 @@ const VAPID_PUBLIC_KEY = "BJFEX653blMxPaCghNNW_6sECvfn8KCZHGXUttVnKLW-Ji5XWgmTlU
 const PUSH_WORKER_URL = "https://savastalk-push.t89239005.workers.dev/";
 const dateOf = value => value?.toDate ? value.toDate().toISOString() : (value || new Date().toISOString());
 const normalizeAspirasi = d => ({id:d.id||d.code,code:d.code||d.id,category:d.category||d.jenis||d.topik||'Lainnya',name:d.name||d.nama||'Anonim',title:d.title||d.judul||'',message:d.message||d.pesan||'',status:d.status||'Baru',response:d.response||d.tanggapan||'',papanId:d.papanId||'',date:dateOf(d.createdAt||d.date),notifyOnResponse:!!d.notifyOnResponse});
-const normalizeMenfess = d => ({id:d.id||'',name:d.name||d.from||'Anonim',message:d.message||d.msg||'',spotifyUrl:d.spotifyUrl||'',date:dateOf(d.createdAt||d.date)});
+const normalizeMenfess = d => ({id:d.id||'',name:d.name||d.from||'Anonim',to:d.to||'Umum',message:d.message||d.msg||'',spotifyUrl:d.spotifyUrl||'',date:dateOf(d.createdAt||d.date)});
 window.savaDB = {
  async addAspirasi(item){ await setDoc(doc(db,'aspirasi',item.code), {code:item.code,jenis:item.category,topik:item.category,judul:item.title,pesan:item.message,status:'Baru',createdAt:serverTimestamp(),nama:item.name,anonim:item.anonymous,notifyOnResponse:!!item.notifyOnResponse}); },
  async setAspirasiNotify(code,enabled){ await updateDoc(doc(db,'aspirasi',code),{notifyOnResponse:!!enabled}); },
  async getAspirasiByCode(code){ const snap=await getDoc(doc(db,'aspirasi',code)); return snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null; },
  subscribeAspirasi(code,callback,onError){ return onSnapshot(doc(db,'aspirasi',code),snap=>callback(snap.exists()?normalizeAspirasi({...snap.data(),id:snap.id}):null),onError); },
- async addMenfess(item){ item.id=(await addDoc(collection(db,'menfess'), {from:item.name,to:'Umum',msg:item.message,spotifyUrl:item.spotifyUrl||'',createdAt:serverTimestamp()})).id; },
+ async addMenfess(item){ item.id=(await addDoc(collection(db,'menfess'), {from:item.name,to:item.to||'Umum',msg:item.message,spotifyUrl:item.spotifyUrl||'',createdAt:serverTimestamp()})).id; },
  async loadMenfess(){ const snap=await getDocs(query(collection(db,'menfess'),orderBy('createdAt','desc'))); window.cloudMenfessCache=snap.docs.map(x=>normalizeMenfess({...x.data(),id:x.id})); return window.cloudMenfessCache; },
  async loadAspirasi(){ const snap=await getDocs(query(collection(db,'aspirasi'),orderBy('createdAt','desc'))); return snap.docs.map(x=>normalizeAspirasi({...x.data(),id:x.id})); },
  async updateAspirasi(id,status,response){ await updateDoc(doc(db,'aspirasi',id),{status,response:response.trim(),updatedAt:serverTimestamp()}); },
