@@ -161,7 +161,7 @@ function renderMenfess(){
  $('#postList').innerHTML=items.length?items.map(x=>{
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  const shareBtn=`<button type="button" class="share-mf-img" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Simpan Gambar</button>`;
+  const shareBtn=`<button type="button" class="share-mf-img" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}" data-spotify="${escapeHTML(spotify?.url||'')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Simpan Gambar</button>`;
   const reportBtn=x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:'';
   return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}<div class="mf-expanded-actions">${shareBtn}${reportBtn}</div></article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
@@ -796,19 +796,33 @@ function fitTextLine(ctx,text,maxWidth){
  while(out.length>1 && ctx.measureText(out+'…').width>maxWidth) out=out.slice(0,-1);
  return out.trimEnd()+'…';
 }
+function loadCanvasImage(src,{crossOrigin=false,timeout=2500}={}){
+ return new Promise(resolve=>{
+  if(!src)return resolve(null);
+  const img=new Image();
+  if(crossOrigin) img.crossOrigin='anonymous';
+  const timer=setTimeout(()=>{img.src='';resolve(null);},timeout);
+  img.onload=()=>{clearTimeout(timer);resolve(img);};
+  img.onerror=()=>{clearTimeout(timer);resolve(null);};
+  img.src=src;
+ });
+}
 async function fetchSpotifyMeta(spotifyUrl){
  if(!spotifyUrl)return null;
- const fallback={title:'Lagu Spotify Disertakan',artist:'Putar di halaman Menfess Savastalk'};
+ const fallback={title:'Lagu Spotify Disertakan',artist:'Putar di halaman Menfess Savastalk',coverImg:null};
  try{
+  const parsed=spotifyTrackUrl(spotifyUrl);
+  const canonicalUrl=parsed?`https://open.spotify.com/track/${encodeURIComponent(parsed.id)}`:spotifyUrl;
   const ctrl=new AbortController();
-  const timer=setTimeout(()=>ctrl.abort(),2200);
-  const res=await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(spotifyUrl)}`,{signal:ctrl.signal});
+  const timer=setTimeout(()=>ctrl.abort(),2500);
+  const res=await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(canonicalUrl)}`,{signal:ctrl.signal});
   clearTimeout(timer);
   if(!res.ok)return fallback;
   const data=await res.json();
   const title=(data.title||'').trim();
-  const author=(data.author_name||'Spotify').trim();
-  return title?{title,artist:author}:fallback;
+  const author=(data.author_name||'Putar lagu ini di Spotify').trim();
+  const coverImg=data.thumbnail_url?await loadCanvasImage(data.thumbnail_url,{crossOrigin:true,timeout:2200}):null;
+  return title?{title,artist:author,coverImg}:fallback;
  }catch{
   return fallback;
  }
@@ -817,7 +831,10 @@ async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
  if(document.fonts?.ready){
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))]);}catch{}
  }
- const trackMeta=spotifyUrl?await fetchSpotifyMeta(spotifyUrl):null;
+ const [trackMeta,logoImg]=await Promise.all([
+  spotifyUrl?fetchSpotifyMeta(spotifyUrl):Promise.resolve(null),
+  loadCanvasImage('./assets/logo.png',{timeout:2500}).then(img=>img||loadCanvasImage('./logo.png',{timeout:2000}))
+ ]);
  const W=1080,H=1350,c=document.createElement('canvas');
  c.width=W; c.height=H;
  const ctx=c.getContext('2d');
@@ -897,18 +914,32 @@ async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
  k.fillStyle='#f1f8f3';
  k.fillRect(x,footerY,w,172);
 
- // 4. Header: vector emblem + Savastalk title + auto-fit MENFESS pill + Date
- drawSavaEmblem(k,x+padX,y+54,58);
+ // 4. Header: logo.png + Savastalk title + auto-fit MENFESS pill + Date
+ const lx=x+padX,ly=y+52,ls=62;
+ k.save();
+ k.fillStyle='#ffffff';
+ k.beginPath(); k.roundRect(lx,ly,ls,ls,16); k.fill();
+ k.strokeStyle='#dce8e0'; k.lineWidth=1.8;
+ k.stroke();
+ if(logoImg){
+  k.beginPath(); k.roundRect(lx+2,ly+2,ls-4,ls-4,14); k.clip();
+  const ratio=Math.min((ls-8)/logoImg.width,(ls-8)/logoImg.height);
+  const dw=logoImg.width*ratio,dh=logoImg.height*ratio;
+  k.drawImage(logoImg,lx+(ls-dw)/2,ly+(ls-dh)/2,dw,dh);
+ }else{
+  drawSavaEmblem(k,lx,ly,ls);
+ }
+ k.restore();
  k.textBaseline='alphabetic'; k.textAlign='left';
  k.fillStyle='#172b22'; k.font='800 30px Manrope, sans-serif';
- k.fillText('Savastalk',x+padX+74,y+81);
+ k.fillText('Savastalk',x+padX+78,y+80);
  k.font='800 16px "DM Sans", sans-serif';
  const tagText='MENFESS';
  const tagW=k.measureText(tagText).width+26;
  k.fillStyle='#e1f3e8';
- k.beginPath(); k.roundRect(x+padX+74,y+90,tagW,24,12); k.fill();
+ k.beginPath(); k.roundRect(x+padX+78,y+89,tagW,24,12); k.fill();
  k.fillStyle='#08734d';
- k.fillText(tagText,x+padX+87,y+107);
+ k.fillText(tagText,x+padX+91,y+106);
 
  // Date pill on right
  const dateStr=date||new Date().toLocaleDateString('id-ID');
@@ -1007,23 +1038,34 @@ async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
   sg.addColorStop(0,'#172620'); sg.addColorStop(1,'#0f1c17');
   k.fillStyle=sg;
   k.beginPath(); k.roundRect(sx,sy,sw,spotifyH,26); k.fill();
-  // Vinyl disc icon
+  // Real Spotify album cover (fallback: vinyl disc icon)
   const vx=sx+56,vy=sy+spotifyH/2;
-  k.fillStyle='#0d9665';
-  k.beginPath(); k.arc(vx,vy,33,0,Math.PI*2); k.fill();
-  k.strokeStyle='rgba(255,255,255,0.2)'; k.lineWidth=1.5;
-  k.beginPath(); k.arc(vx,vy,26,0,Math.PI*2); k.stroke();
-  k.fillStyle='#10241c';
-  k.beginPath(); k.arc(vx,vy,19,0,Math.PI*2); k.fill();
-  k.fillStyle='#d9a441';
-  k.beginPath(); k.arc(vx,vy,8,0,Math.PI*2); k.fill();
+  if(trackMeta.coverImg){
+   const ax=sx+22,ay=sy+19,as=76;
+   k.save();
+   k.beginPath(); k.roundRect(ax,ay,as,as,16); k.clip();
+   k.drawImage(trackMeta.coverImg,ax,ay,as,as);
+   k.restore();
+   k.strokeStyle='rgba(255,255,255,0.22)'; k.lineWidth=1.5;
+   k.beginPath(); k.roundRect(ax,ay,as,as,16); k.stroke();
+  }else{
+   k.fillStyle='#0d9665';
+   k.beginPath(); k.arc(vx,vy,33,0,Math.PI*2); k.fill();
+   k.strokeStyle='rgba(255,255,255,0.2)'; k.lineWidth=1.5;
+   k.beginPath(); k.arc(vx,vy,26,0,Math.PI*2); k.stroke();
+   k.fillStyle='#10241c';
+   k.beginPath(); k.arc(vx,vy,19,0,Math.PI*2); k.fill();
+   k.fillStyle='#d9a441';
+   k.beginPath(); k.arc(vx,vy,8,0,Math.PI*2); k.fill();
+  }
   // Track text
+  const tx=trackMeta.coverImg?sx+118:sx+108;
   k.fillStyle='#69d6a2'; k.font='800 15px "DM Sans", sans-serif';
-  k.fillText('LAGU PILIHAN · SPOTIFY',sx+108,sy+38);
+  k.fillText('LAGU PILIHAN · SPOTIFY',tx,sy+38);
   k.fillStyle='#ffffff'; k.font='800 26px Manrope, sans-serif';
-  k.fillText(fitTextLine(k,trackMeta.title,sw-210),sx+108,sy+69);
+  k.fillText(fitTextLine(k,trackMeta.title,sw-(tx-sx)-102),tx,sy+69);
   k.fillStyle='rgba(237,245,239,0.72)'; k.font='600 19px "DM Sans", sans-serif';
-  k.fillText(fitTextLine(k,trackMeta.artist,sw-210),sx+108,sy+96);
+  k.fillText(fitTextLine(k,trackMeta.artist,sw-(tx-sx)-102),tx,sy+96);
   // Equalizer bars on right
   const barHeights=[18,32,44,26,36];
   k.fillStyle='#69d6a2';
