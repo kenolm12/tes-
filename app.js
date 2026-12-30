@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
 const save=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
 let cloudAspirations=[]; let cloudMenfess=[]; let laporan=[]; let adminTypeFilter='all';
+let aspirasiLoaded=false; let publicStats={aspirasi:0,laporan:0};
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
 function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const bytes=crypto.getRandomValues(new Uint8Array(6));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
@@ -10,9 +11,12 @@ function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const byt
 function cekJeda(k){const s=Math.ceil((60000-(Date.now()-Number(read('jeda_'+k)||0)))/1000);if(s>0)throw new Error(`Tunggu ${s} detik sebelum mengirim lagi.`)}
 function isLaporanItem(x){return x?.type==='laporan'}
 function refresh(){
- const a=cloudAspirations.filter(x=>!isLaporanItem(x)),m=cloudMenfess;
- ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
- ['#heroMenfess','#statMenfess'].forEach(s=>$(s).textContent=m.length);
+ const a=cloudAspirations.filter(x=>!isLaporanItem(x)),l=cloudAspirations.filter(isLaporanItem),m=cloudMenfess;
+ const aspCount=aspirasiLoaded?a.length:Math.max(publicStats.aspirasi,a.length);
+ const lprCount=aspirasiLoaded?l.length:Math.max(publicStats.laporan,l.length);
+ ['#heroCount','#statAspirasi'].forEach(s=>{const el=$(s);if(el)el.textContent=aspCount;});
+ ['#heroLaporan','#statLaporan'].forEach(s=>{const el=$(s);if(el)el.textContent=lprCount;});
+ ['#heroMenfess','#statMenfess'].forEach(s=>{const el=$(s);if(el)el.textContent=m.length;});
  renderAdmin();renderMenfess();renderAdminMenfess();
 }
 function bindAnonToggle(checkbox,input,form){
@@ -59,6 +63,7 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   const item={code:ticketCode(),type:'aspirasi',category:$('#aspCategory').value,name,anonymous,title,message,date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_asp',Date.now()); cloudAspirations.unshift(item);
+  if(aspirasiLoaded) window.savaDB.syncPublicStats?.(cloudAspirations); else { publicStats.aspirasi+=1; window.savaDB.incrementPublicStat?.('aspirasi'); }
   watchTicket(item); renderMyTickets();
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi. Tiket ini otomatis dipantau untuk notifikasi tanggapan OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
@@ -79,6 +84,7 @@ $('#laporanForm')?.addEventListener('submit',async e=>{
   const item={code:ticketCode(),type:'laporan',category,name,anonymous,title,message:chronology,date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_lpr',Date.now()); cloudAspirations.unshift(item);
+  if(aspirasiLoaded) window.savaDB.syncPublicStats?.(cloudAspirations); else { publicStats.laporan+=1; window.savaDB.incrementPublicStat?.('laporan'); }
   watchTicket(item); renderMyTickets();
   $('#lprResult').classList.add('show');$('#lprResult').innerHTML=`<b>Terima kasih, laporan kamu berhasil dikirim.</b><p>Kode tiket laporan:</p><div class="ticket">${item.code}</div><p class="hint">Laporanmu masuk ke dashboard admin secara privat dan tidak ditampilkan di papan publik. Simpan kode ini untuk memantau tindak lanjut.</p><button class="btn secondary" type="button" id="copyLaporanTicket">Salin kode</button>`;
   $('#copyLaporanTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket laporan disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
@@ -324,7 +330,7 @@ $('#adminList').addEventListener('click',async e=>{
  if(e.target.closest('.delete-entry')){
   if(!await confirmDelete(isLpr?'laporan':'aspirasi'))return;
   const btn=e.target.closest('.delete-entry');btn.disabled=true;
-  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Firestore.');}
+  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);window.savaDB.syncPublicStats?.(cloudAspirations);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Firestore.');}
   catch(err){toast('Gagal menghapus. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
  }
 });
@@ -364,7 +370,10 @@ document.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('sava-menfess-loaded',e=>{cloudMenfess=e.detail;refresh();});
-window.addEventListener('sava-aspirasi-loaded',e=>{cloudAspirations=e.detail;refresh();});
+window.addEventListener('sava-aspirasi-loaded',e=>{aspirasiLoaded=true;cloudAspirations=e.detail;refresh();});
+window.addEventListener('sava-stats-loaded',e=>{if(e.detail){publicStats={aspirasi:Number(e.detail.aspirasi)||0,laporan:Number(e.detail.laporan)||0};refresh();}});
+window.addEventListener('sava-admin-logout',()=>{if(!aspirasiLoaded)return;aspirasiLoaded=false;cloudAspirations=[];refresh();window.savaDB?.loadPublicStats?.().then(s=>{if(s){publicStats=s;refresh();}}).catch(()=>{});});
+if(window.cloudStatsCache){publicStats={aspirasi:Number(window.cloudStatsCache.aspirasi)||0,laporan:Number(window.cloudStatsCache.laporan)||0};}
 $('#year').textContent=new Date().getFullYear();refresh();
 
 
