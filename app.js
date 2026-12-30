@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
 const save=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
 let cloudAspirations=[]; let cloudMenfess=[]; let laporan=[]; let adminTypeFilter='all';
+let aspirasiLoaded=false; let publicStats={aspirasi:0,laporan:0};
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
 function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const bytes=crypto.getRandomValues(new Uint8Array(6));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
@@ -10,9 +11,12 @@ function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const byt
 function cekJeda(k){const s=Math.ceil((60000-(Date.now()-Number(read('jeda_'+k)||0)))/1000);if(s>0)throw new Error(`Tunggu ${s} detik sebelum mengirim lagi.`)}
 function isLaporanItem(x){return x?.type==='laporan'}
 function refresh(){
- const a=cloudAspirations.filter(x=>!isLaporanItem(x)),m=cloudMenfess;
- ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
- ['#heroMenfess','#statMenfess'].forEach(s=>$(s).textContent=m.length);
+ const a=cloudAspirations.filter(x=>!isLaporanItem(x)),l=cloudAspirations.filter(isLaporanItem),m=cloudMenfess;
+ const aspCount=aspirasiLoaded?a.length:Math.max(publicStats.aspirasi,a.length);
+ const lprCount=aspirasiLoaded?l.length:Math.max(publicStats.laporan,l.length);
+ ['#heroCount','#statAspirasi'].forEach(s=>{const el=$(s);if(el)el.textContent=aspCount;});
+ ['#heroLaporan','#statLaporan'].forEach(s=>{const el=$(s);if(el)el.textContent=lprCount;});
+ ['#heroMenfess','#statMenfess'].forEach(s=>{const el=$(s);if(el)el.textContent=m.length;});
  renderAdmin();renderMenfess();renderAdminMenfess();
 }
 function bindAnonToggle(checkbox,input,form){
@@ -59,6 +63,7 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   const item={code:ticketCode(),type:'aspirasi',category:$('#aspCategory').value,name,anonymous,title,message,date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_asp',Date.now()); cloudAspirations.unshift(item);
+  if(aspirasiLoaded) window.savaDB.syncPublicStats?.(cloudAspirations); else { publicStats.aspirasi+=1; window.savaDB.incrementPublicStat?.('aspirasi'); }
   watchTicket(item); renderMyTickets();
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi. Tiket ini otomatis dipantau untuk notifikasi tanggapan OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
@@ -79,6 +84,7 @@ $('#laporanForm')?.addEventListener('submit',async e=>{
   const item={code:ticketCode(),type:'laporan',category,name,anonymous,title,message:chronology,date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_lpr',Date.now()); cloudAspirations.unshift(item);
+  if(aspirasiLoaded) window.savaDB.syncPublicStats?.(cloudAspirations); else { publicStats.laporan+=1; window.savaDB.incrementPublicStat?.('laporan'); }
   watchTicket(item); renderMyTickets();
   $('#lprResult').classList.add('show');$('#lprResult').innerHTML=`<b>Terima kasih, laporan kamu berhasil dikirim.</b><p>Kode tiket laporan:</p><div class="ticket">${item.code}</div><p class="hint">Laporanmu masuk ke dashboard admin secara privat dan tidak ditampilkan di papan publik. Simpan kode ini untuk memantau tindak lanjut.</p><button class="btn secondary" type="button" id="copyLaporanTicket">Salin kode</button>`;
   $('#copyLaporanTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket laporan disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
@@ -191,7 +197,9 @@ function renderMenfess(){
  $('#postList').innerHTML=items.length?items.map(x=>{
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
-  const shareBtn=`<button type="button" class="share-mf-img" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}" data-spotify="${escapeHTML(spotify?.url||'')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Simpan Gambar</button>`;
+  const shareBtn=spotify
+   ?`<button type="button" class="share-mf-img share-mf-vid" data-mode="video" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}" data-spotify="${escapeHTML(spotify.url)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="14" rx="2"/><polygon points="21 8 17 12 21 16 21 8"/></svg> Simpan Video</button>`
+   :`<button type="button" class="share-mf-img" data-mode="image" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}" data-spotify=""><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Simpan Gambar</button>`;
   const reportBtn=x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:'';
   return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}<div class="mf-expanded-actions">${shareBtn}${reportBtn}</div></article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
@@ -277,7 +285,7 @@ function openCard(e){
 ['#postList','#papanList'].forEach(s=>$(s).addEventListener('click',openCard));
 $('#papanList').addEventListener('keydown',e=>{if(e.key==='Enter')openCard(e)});
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape' && !deleteDialogOpen && document.querySelector('.mf-card-overlay'))closeMenfessCard();
+ if(e.key==='Escape' && !deleteDialogOpen && !document.querySelector('.mf-video-overlay') && document.querySelector('.mf-card-overlay'))closeMenfessCard();
 });
 
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);['#adminStatusFilter','#adminCatFilter'].forEach(s=>$(s).addEventListener('change',renderAdmin));
@@ -324,7 +332,7 @@ $('#adminList').addEventListener('click',async e=>{
  if(e.target.closest('.delete-entry')){
   if(!await confirmDelete(isLpr?'laporan':'aspirasi'))return;
   const btn=e.target.closest('.delete-entry');btn.disabled=true;
-  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Firestore.');}
+  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);window.savaDB.syncPublicStats?.(cloudAspirations);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Firestore.');}
   catch(err){toast('Gagal menghapus. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
  }
 });
@@ -364,7 +372,10 @@ document.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('sava-menfess-loaded',e=>{cloudMenfess=e.detail;refresh();});
-window.addEventListener('sava-aspirasi-loaded',e=>{cloudAspirations=e.detail;refresh();});
+window.addEventListener('sava-aspirasi-loaded',e=>{aspirasiLoaded=true;cloudAspirations=e.detail;refresh();});
+window.addEventListener('sava-stats-loaded',e=>{if(e.detail){publicStats={aspirasi:Number(e.detail.aspirasi)||0,laporan:Number(e.detail.laporan)||0};refresh();}});
+window.addEventListener('sava-admin-logout',()=>{if(!aspirasiLoaded)return;aspirasiLoaded=false;cloudAspirations=[];refresh();window.savaDB?.loadPublicStats?.().then(s=>{if(s){publicStats=s;refresh();}}).catch(()=>{});});
+if(window.cloudStatsCache){publicStats={aspirasi:Number(window.cloudStatsCache.aspirasi)||0,laporan:Number(window.cloudStatsCache.laporan)||0};}
 $('#year').textContent=new Date().getFullYear();refresh();
 
 
@@ -805,65 +816,86 @@ function wrapCanvasText(ctx,text,maxWidth){
  });
  return lines;
 }
-function drawSparkle(ctx,cx,cy,size,color){
- ctx.save();
- ctx.translate(cx,cy);
- ctx.fillStyle=color;
- ctx.beginPath();
- for(let i=0;i<8;i++){
-  const r=i%2===0?size:size*0.32;
-  const a=(Math.PI/4)*i-Math.PI/2;
-  if(i===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
-  else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+let cachedPaperPattern=null;
+function getPaperGrainCanvas(){
+ if(cachedPaperPattern) return cachedPaperPattern;
+ const tile=document.createElement('canvas');
+ tile.width=240; tile.height=240;
+ const t=tile.getContext('2d');
+ t.fillStyle='#f4efe6';
+ t.fillRect(0,0,240,240);
+ let seed=1412026;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<2400;i++){
+  const gx=rand()*240,gy=rand()*240;
+  const dark=rand()>0.45;
+  t.fillStyle=dark?`rgba(40,34,24,${(0.015+rand()*0.025).toFixed(3)})`:`rgba(255,252,245,${(0.04+rand()*0.06).toFixed(3)})`;
+  t.fillRect(gx,gy,1.2+rand()*1.4,1.2+rand()*0.8);
  }
- ctx.closePath(); ctx.fill();
- ctx.restore();
+ // Faint horizontal paper fibers
+ t.strokeStyle='rgba(70,62,48,0.025)';
+ t.lineWidth=1;
+ for(let i=0;i<28;i++){
+  const fy=rand()*240,fx=rand()*240,flen=8+rand()*26;
+  t.beginPath(); t.moveTo(fx,fy); t.lineTo(fx+flen,fy+(rand()-0.5)*1.5); t.stroke();
+ }
+ cachedPaperPattern=tile;
+ return tile;
 }
-function drawSavaEmblem(ctx,x,y,size){
+function drawTrackedText(ctx,text,x,y,spacing=2,align='left'){
+ const str=String(text||'');
+ if(!spacing){ctx.textAlign=align;ctx.fillText(str,x,y);return;}
+ const chars=[...str];
+ let total=0;
+ chars.forEach((ch,i)=>{total+=ctx.measureText(ch).width+(i<chars.length-1?spacing:0);});
+ let cx=align==='right'?x-total:align==='center'?x-total/2:x;
+ const prevAlign=ctx.textAlign;
+ ctx.textAlign='left';
+ chars.forEach((ch,i)=>{
+  ctx.fillText(ch,cx,y);
+  cx+=ctx.measureText(ch).width+spacing;
+ });
+ ctx.textAlign=prevAlign;
+}
+function formatEditorialDate(rawDate){
+ const s=String(rawDate||'').trim();
+ if(!s) return new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}).toUpperCase();
+ const parts=s.split('/');
+ if(parts.length===3){
+  const months=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGU','SEP','OKT','NOV','DES'];
+  const d=Number(parts[0]),m=Number(parts[1]),y=parts[2];
+  if(d>=1&&d<=31&&m>=1&&m<=12&&y.length===4) return `${String(d).padStart(2,'0')} ${months[m-1]} ${y}`;
+ }
+ return s.toUpperCase();
+}
+function drawSavaMonogram(ctx,x,y,size){
  ctx.save();
- ctx.translate(x,y);
- const s=size/128;
- ctx.scale(s,s);
- const g=ctx.createLinearGradient(15,12,112,116);
- g.addColorStop(0,'#0b9565'); g.addColorStop(1,'#075438');
- ctx.fillStyle=g;
- ctx.beginPath(); ctx.roundRect(4,4,120,120,34); ctx.fill();
- ctx.strokeStyle='#fff'; ctx.lineWidth=6.5; ctx.lineJoin='round';
- ctx.beginPath();
- ctx.moveTo(29,38); ctx.quadraticCurveTo(29,23,44,23); ctx.lineTo(84,23);
- ctx.quadraticCurveTo(99,23,99,38); ctx.lineTo(99,67);
- ctx.quadraticCurveTo(99,82,84,82); ctx.lineTo(61,82); ctx.lineTo(43,98);
- ctx.lineTo(43,82); ctx.quadraticCurveTo(29,82,29,67); ctx.closePath();
- ctx.stroke();
- ctx.fillStyle='#b9f1d0';
- ctx.beginPath();
- ctx.moveTo(63,68); ctx.bezierCurveTo(62,50,73,39,92,37);
- ctx.bezierCurveTo(91,56,81,68,63,68); ctx.closePath(); ctx.fill();
- ctx.strokeStyle='#fff'; ctx.lineWidth=4.5; ctx.lineCap='round';
- ctx.beginPath(); ctx.moveTo(62,69); ctx.quadraticCurveTo(72,56,85,46); ctx.stroke();
- ctx.lineWidth=5.5;
- ctx.beginPath(); ctx.moveTo(44,51); ctx.lineTo(56,51); ctx.moveTo(44,63); ctx.lineTo(53,63); ctx.stroke();
+ ctx.fillStyle='#0c5c40';
+ ctx.fillRect(x,y,size,size);
+ ctx.fillStyle='#f4efe6';
+ ctx.font=`800 ${Math.round(size*0.54)}px Manrope, sans-serif`;
+ ctx.textAlign='center'; ctx.textBaseline='middle';
+ ctx.fillText('S',x+size/2,y+size/2+1);
  ctx.restore();
 }
-function drawPostalStamp(ctx,cx,cy,r){
+function drawMinimalVinyl(ctx,cx,cy,r,angle=0){
  ctx.save();
  ctx.translate(cx,cy);
- ctx.rotate(-0.14);
- ctx.strokeStyle='rgba(8,115,77,0.34)';
- ctx.fillStyle='rgba(8,115,77,0.48)';
- ctx.lineWidth=2.5;
- ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
- ctx.setLineDash([4,4]);
- ctx.lineWidth=1.8;
- ctx.beginPath(); ctx.arc(0,0,r-9,0,Math.PI*2); ctx.stroke();
- ctx.setLineDash([]);
- ctx.textAlign='center'; ctx.textBaseline='middle';
- ctx.font='800 13px Manrope, sans-serif';
- ctx.fillText('SAVATSA',0,-11);
- ctx.font='800 19px Manrope, sans-serif';
- ctx.fillText('141',0,8);
- ctx.font='700 10px "DM Sans", sans-serif';
- ctx.fillText('★ JKT ★',0,24);
+ ctx.fillStyle='#242c27';
+ ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+ ctx.strokeStyle='rgba(244,239,230,0.09)';
+ ctx.lineWidth=1.2;
+ [0.84,0.72,0.60,0.48].forEach(ratio=>{
+  ctx.beginPath(); ctx.arc(0,0,r*ratio,0,Math.PI*2); ctx.stroke();
+ });
+ ctx.rotate(angle);
+ ctx.strokeStyle='rgba(127,196,163,0.48)';
+ ctx.lineWidth=2;
+ ctx.beginPath(); ctx.moveTo(0,-r*0.42); ctx.lineTo(0,-r*0.86); ctx.stroke();
+ ctx.fillStyle='#0c5c40';
+ ctx.beginPath(); ctx.arc(0,0,r*0.30,0,Math.PI*2); ctx.fill();
+ ctx.fillStyle='#161e1a';
+ ctx.beginPath(); ctx.arc(0,0,r*0.09,0,Math.PI*2); ctx.fill();
  ctx.restore();
 }
 function fitTextLine(ctx,text,maxWidth){
@@ -886,7 +918,7 @@ function loadCanvasImage(src,{crossOrigin=false,timeout=2500}={}){
 }
 async function fetchSpotifyMeta(spotifyUrl){
  if(!spotifyUrl)return null;
- const fallback={title:'Lagu Spotify Disertakan',artist:'Putar di halaman Menfess Savastalk',coverImg:null};
+ const fallback={title:'Lagu Pilihan Spotify',artist:'Putar di halaman Menfess Savastalk',coverImg:null};
  try{
   const parsed=spotifyTrackUrl(spotifyUrl);
   const canonicalUrl=parsed?`https://open.spotify.com/track/${encodeURIComponent(parsed.id)}`:spotifyUrl;
@@ -897,14 +929,60 @@ async function fetchSpotifyMeta(spotifyUrl){
   if(!res.ok)return fallback;
   const data=await res.json();
   const title=(data.title||'').trim();
-  const author=(data.author_name||'Putar lagu ini di Spotify').trim();
-  const coverImg=data.thumbnail_url?await loadCanvasImage(data.thumbnail_url,{crossOrigin:true,timeout:2200}):null;
+  const author=(data.author_name||'Tautan Spotify').trim();
+  const coverImg=data.thumbnail_url?await loadCanvasImage(data.thumbnail_url,{crossOrigin:true,timeout:2400}):null;
   return title?{title,artist:author,coverImg}:fallback;
  }catch{
   return fallback;
  }
 }
-async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
+const MF_VIDEO_DURATION_MS=5500;
+const MF_CARD_W=1080,MF_CARD_H=1350;
+function drawEditorialSpotifyDynamic(ctx,layout,timeSec=0,progress=0.42){
+ const {hasCover,vinylCx,vinylCy,vinylR,barX,barY,barW,eqX,eqCy,eqCount,eqBarW,eqGap,eqMaxH}=layout;
+ // Clear only dynamic regions inside the matte ink player strip
+ ctx.save();
+ // 1. Subtle rotating vinyl if no album cover image loaded
+ if(!hasCover){
+  ctx.fillStyle='#161e1a';
+  ctx.beginPath(); ctx.arc(vinylCx,vinylCy,vinylR+3,0,Math.PI*2); ctx.fill();
+  drawMinimalVinyl(ctx,vinylCx,vinylCy,vinylR,timeSec*1.15);
+ }
+ // 2. Progress bar
+ const barH=4;
+ const clamped=Math.max(0.06,Math.min(0.98,progress));
+ ctx.fillStyle='#161e1a';
+ ctx.fillRect(barX-6,barY-9,barW+12,22);
+ ctx.fillStyle='rgba(244,239,230,0.20)';
+ ctx.beginPath(); ctx.roundRect(barX,barY,barW,barH,2); ctx.fill();
+ const fillW=Math.max(barH,barW*clamped);
+ ctx.fillStyle='#7ec4a2';
+ ctx.beginPath(); ctx.roundRect(barX,barY,fillW,barH,2); ctx.fill();
+ ctx.beginPath(); ctx.arc(barX+fillW,barY+barH/2,5.5,0,Math.PI*2); ctx.fill();
+
+ // 3. Organic multi-band equalizer (visual only, no audio)
+ const eqTotalW=eqCount*eqBarW+(eqCount-1)*eqGap;
+ ctx.fillStyle='#161e1a';
+ ctx.fillRect(eqX-4,eqCy-eqMaxH/2-8,eqTotalW+8,eqMaxH+16);
+
+ const beat=Math.pow(0.5+0.5*Math.sin(timeSec*Math.PI*2*1.92),2.1);
+ for(let i=0;i<eqCount;i++){
+  const norm=i/(eqCount-1);
+  const envelope=0.52+0.48*Math.sin(norm*Math.PI);
+  const w1=0.5+0.5*Math.sin(timeSec*(4.2+i*0.37)+i*1.15);
+  const w2=0.5+0.5*Math.cos(timeSec*(6.8-i*0.21)+i*0.72);
+  const w3=0.5+0.5*Math.sin(timeSec*2.3+i*2.1);
+  const energy=(0.45*w1+0.32*w2+0.23*w3)*0.78+beat*0.34*envelope;
+  const amp=Math.max(0.14,Math.min(1,energy*envelope+0.12));
+  const bh=Math.round(10+amp*(eqMaxH-10));
+  const bx=eqX+i*(eqBarW+eqGap);
+  const by=Math.round(eqCy-bh/2);
+  ctx.fillStyle=amp>0.68?'#9ae0be':'#70b694';
+  ctx.beginPath(); ctx.roundRect(bx,by,eqBarW,bh,eqBarW/2); ctx.fill();
+ }
+ ctx.restore();
+}
+async function prepareMenfessScene({name,to,msg,date,spotifyUrl}){
  if(document.fonts?.ready){
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))]);}catch{}
  }
@@ -912,301 +990,237 @@ async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
   spotifyUrl?fetchSpotifyMeta(spotifyUrl):Promise.resolve(null),
   loadCanvasImage('./assets/logo.png',{timeout:2500}).then(img=>img||loadCanvasImage('./logo.png',{timeout:2000}))
  ]);
- const W=1080,H=1350,c=document.createElement('canvas');
- c.width=W; c.height=H;
- const ctx=c.getContext('2d');
+ const W=MF_CARD_W,H=MF_CARD_H;
+ const staticCanvas=document.createElement('canvas');
+ staticCanvas.width=W; staticCanvas.height=H;
+ const ctx=staticCanvas.getContext('2d');
 
- // 1. Rich emerald & gold atmospheric background
- const bg=ctx.createLinearGradient(0,0,W,H);
- bg.addColorStop(0,'#043f2b');
- bg.addColorStop(.48,'#076b48');
- bg.addColorStop(1,'#0d9262');
- ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+ // 1. Warm archival paper base with subtle fiber grain (no orbs, no dot grid, no sparkles)
+ const pat=ctx.createPattern(getPaperGrainCanvas(),'repeat');
+ ctx.fillStyle=pat||'#f4efe6';
+ ctx.fillRect(0,0,W,H);
 
- const orb1=ctx.createRadialGradient(130,140,20,130,140,420);
- orb1.addColorStop(0,'rgba(116,232,179,0.28)'); orb1.addColorStop(1,'rgba(116,232,179,0)');
- ctx.fillStyle=orb1; ctx.fillRect(0,0,W,H);
+ // Clean outer editorial hairline border
+ const fx=44,fy=44,fw=W-88,fh=H-88;
+ ctx.strokeStyle='#19241e';
+ ctx.lineWidth=2.2;
+ ctx.strokeRect(fx,fy,fw,fh);
+ // Very subtle inner rule
+ ctx.strokeStyle='rgba(25,36,30,0.14)';
+ ctx.lineWidth=1;
+ ctx.strokeRect(fx+9,fy+9,fw-18,fh-18);
 
- const orb2=ctx.createRadialGradient(970,1180,30,970,1180,460);
- orb2.addColorStop(0,'rgba(217,164,65,0.26)'); orb2.addColorStop(1,'rgba(217,164,65,0)');
- ctx.fillStyle=orb2; ctx.fillRect(0,0,W,H);
+ const px=84,cw=W-px*2; // content width = 912
 
- // Subtle dot grid texture
- ctx.fillStyle='rgba(255,255,255,0.06)';
- for(let gx=48;gx<W;gx+=48){
-  for(let gy=48;gy<H;gy+=48){
-   ctx.beginPath(); ctx.arc(gx,gy,1.6,0,Math.PI*2); ctx.fill();
-  }
- }
-
- // Decorative arcs & sparkles in background
- ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=2;
- ctx.beginPath(); ctx.arc(980,150,240,0,Math.PI*2); ctx.stroke();
- ctx.beginPath(); ctx.arc(980,150,185,0,Math.PI*2); ctx.stroke();
- ctx.beginPath(); ctx.arc(90,1220,210,0,Math.PI*2); ctx.stroke();
- drawSparkle(ctx,118,88,16,'rgba(232,189,101,0.72)');
- drawSparkle(ctx,970,220,13,'rgba(185,241,208,0.65)');
- drawSparkle(ctx,96,1135,12,'rgba(185,241,208,0.55)');
- drawSparkle(ctx,956,1252,18,'rgba(232,189,101,0.65)');
-
- // 2. Layered tilted back-card for physical stationery depth
- const x=84,y=116,w=W-168,h=H-236,r=46;
+ // 2. Editorial Masthead
+ const mastY=84;
+ const logoSize=62;
  ctx.save();
- ctx.translate(W/2,H/2);
- ctx.rotate(-0.028);
- ctx.fillStyle='rgba(228,244,235,0.22)';
- ctx.beginPath(); ctx.roundRect(-w/2-6,-h/2+10,w+12,h,r+4); ctx.fill();
+ ctx.fillStyle='#ffffff';
+ ctx.fillRect(px,mastY,logoSize,logoSize);
+ if(logoImg){
+  const ratio=Math.min((logoSize-4)/logoImg.width,(logoSize-4)/logoImg.height);
+  const dw=logoImg.width*ratio,dh=logoImg.height*ratio;
+  ctx.drawImage(logoImg,px+(logoSize-dw)/2,mastY+(logoSize-dh)/2,dw,dh);
+ }else{
+  drawSavaMonogram(ctx,px,mastY,logoSize);
+ }
+ ctx.strokeStyle='#c9c0ae';
+ ctx.lineWidth=1.4;
+ ctx.strokeRect(px,mastY,logoSize,logoSize);
  ctx.restore();
 
- // 3. Main postcard surface rendered on offscreen canvas so ticket notches are true cutouts
- const cardC=document.createElement('canvas');
- cardC.width=W; cardC.height=H;
- const k=cardC.getContext('2d');
- const footerY=y+h-172;
- const padX=60;
+ ctx.textBaseline='alphabetic';
+ ctx.fillStyle='#16211b';
+ ctx.font='800 30px Manrope, sans-serif';
+ drawTrackedText(ctx,'SAVASTALK',px+80,mastY+29,2.2,'left');
+ ctx.fillStyle='#5c584e';
+ ctx.font='600 17px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'SMPN 141 JAKARTA',px+80,mastY+55,1.4,'left');
 
- k.save();
- k.beginPath(); k.roundRect(x,y,w,h,r); k.clip();
+ const dateStr=formatEditorialDate(date);
+ ctx.fillStyle='#0c5c40';
+ ctx.font='800 17px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'MENFESS',px+cw,mastY+27,2.2,'right');
+ ctx.fillStyle='#5c584e';
+ ctx.font='600 19px "DM Sans", sans-serif';
+ drawTrackedText(ctx,dateStr,px+cw,mastY+55,1.0,'right');
 
- // Subtle tinted background inside main card
- const cardGlow=k.createLinearGradient(x,y,x+w,y+h);
- cardGlow.addColorStop(0,'#ffffff');
- cardGlow.addColorStop(.72,'#f8fcf9');
- cardGlow.addColorStop(1,'#edf6f0');
- k.fillStyle=cardGlow; k.fillRect(x,y,w,h);
+ // Double newspaper rule below masthead
+ ctx.fillStyle='#19241e';
+ ctx.fillRect(px,168,cw,2.6);
+ ctx.fillStyle='#19241e';
+ ctx.fillRect(px,175,cw,1.2);
 
- // Top accent gradient bar
- const bar=k.createLinearGradient(x,y,x+w,y);
- bar.addColorStop(0,'#08734d');
- bar.addColorStop(.6,'#0d9665');
- bar.addColorStop(1,'#d9a441');
- k.fillStyle=bar; k.fillRect(x,y,w,14);
+ // 3. Recipient block
+ ctx.fillStyle='#5c584e';
+ ctx.font='700 18px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'KEPADA',px,220,2.2,'left');
+ ctx.fillStyle='#16211b';
+ ctx.font='800 46px Manrope, sans-serif';
+ ctx.textAlign='left';
+ ctx.fillText(fitTextLine(ctx,to||'Umum',cw-205),px,274);
 
- // Faint corner watermark orbs inside card
- k.fillStyle='rgba(13,150,101,0.045)';
- k.beginPath(); k.arc(x+w-40,y+40,180,0,Math.PI*2); k.fill();
- k.beginPath(); k.arc(x+20,y+h-190,150,0,Math.PI*2); k.fill();
+ // Minimalist index tag on right (flat square marker + Savatsa label)
+ ctx.fillStyle='#0c5c40';
+ ctx.fillRect(px+cw-160,225,10,10);
+ ctx.font='700 16px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'SAVATSA 141',px+cw,236,1.2,'right');
+ ctx.fillStyle='#5c584e';
+ ctx.font='500 16px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'ARSIP PESAN',px+cw,262,1.0,'right');
 
- // Footer background tint
- k.fillStyle='#f1f8f3';
- k.fillRect(x,footerY,w,172);
+ // Hairline divider under recipient
+ ctx.fillStyle='#c9c0ad';
+ ctx.fillRect(px,304,cw,1.4);
 
- // 4. Header: logo.png + Savastalk title + auto-fit MENFESS pill + Date
- const lx=x+padX,ly=y+52,ls=62;
- k.save();
- k.fillStyle='#ffffff';
- k.beginPath(); k.roundRect(lx,ly,ls,ls,16); k.fill();
- k.strokeStyle='#dce8e0'; k.lineWidth=1.8;
- k.stroke();
- if(logoImg){
-  k.beginPath(); k.roundRect(lx+2,ly+2,ls-4,ls-4,14); k.clip();
-  const ratio=Math.min((ls-8)/logoImg.width,(ls-8)/logoImg.height);
-  const dw=logoImg.width*ratio,dh=logoImg.height*ratio;
-  k.drawImage(logoImg,lx+(ls-dw)/2,ly+(ls-dh)/2,dw,dh);
- }else{
-  drawSavaEmblem(k,lx,ly,ls);
- }
- k.restore();
- k.textBaseline='alphabetic'; k.textAlign='left';
- k.fillStyle='#172b22'; k.font='800 30px Manrope, sans-serif';
- k.fillText('Savastalk',x+padX+78,y+80);
- k.font='800 16px "DM Sans", sans-serif';
- const tagText='MENFESS';
- const tagW=k.measureText(tagText).width+26;
- k.fillStyle='#e1f3e8';
- k.beginPath(); k.roundRect(x+padX+78,y+89,tagW,24,12); k.fill();
- k.fillStyle='#08734d';
- k.fillText(tagText,x+padX+91,y+106);
+ // 4. Footer coordinates
+ const footerRuleY=1156;
+ const spotifyLayout=trackMeta?{
+  sx:px,sy:950,sw:cw,sh:174,
+  hasCover:Boolean(trackMeta.coverImg),
+  vinylCx:px+86,vinylCy:950+87,vinylR:58,
+  barX:px+176,barY:950+134,barW:cw-176-250,
+  eqX:px+cw-220,eqCy:950+87,eqCount:14,eqBarW:7,eqGap:8,eqMaxH:74
+ }:null;
 
- // Date pill on right
- const dateStr=date||new Date().toLocaleDateString('id-ID');
- k.font='700 21px "DM Sans", sans-serif';
- const dateW=k.measureText(dateStr).width+36;
- k.fillStyle='#f0f5f2';
- k.beginPath(); k.roundRect(x+w-padX-dateW,y+62,dateW,44,22); k.fill();
- k.strokeStyle='#dce8e0'; k.lineWidth=1.5;
- k.stroke();
- k.fillStyle='#55685d'; k.textAlign='center';
- k.fillText(dateStr,x+w-padX-dateW/2,y+91);
- k.textAlign='left';
-
- // 5. Recipient postcard band + postal stamp
- const bandY=y+146,bandH=118,bandW=w-padX*2;
- k.fillStyle='#f2faf5';
- k.beginPath(); k.roundRect(x+padX,bandY,bandW,bandH,26); k.fill();
- k.strokeStyle='#cde6d6'; k.lineWidth=2;
- k.stroke();
- k.fillStyle='#08734d';
- k.fillRect(x+padX+22,bandY+26,6,bandH-52);
- k.fillStyle='#5c7466'; k.font='800 17px "DM Sans", sans-serif';
- k.fillText('UNTUK',x+padX+46,bandY+48);
- k.fillStyle='#102a1e'; k.font='800 34px Manrope, sans-serif';
- k.fillText(fitTextLine(k,to||'Umum',bandW-195),x+padX+46,bandY+90);
- drawPostalStamp(k,x+padX+bandW-70,bandY+bandH/2,44);
-
- // 6. Message showcase zone (dynamically sized & vertically centered!)
- const msgTop=bandY+bandH+26;
- const spotifyH=trackMeta?114:0;
- const spotifyGap=trackMeta?32:0;
- const msgBottom=footerY-28-spotifyH-spotifyGap;
+ // 5. Message showcase — directly on archival cream paper, pure editorial typography
+ const msgTop=334;
+ const msgBottom=spotifyLayout?spotifyLayout.sy-36:footerRuleY-36;
  const zoneH=msgBottom-msgTop;
- const maxMsgW=w-padX*2-48;
  const cleanMsg=String(msg||'').trim();
  const len=cleanMsg.length;
 
- // Soft decorative stationery box
- const innerBoxY=msgTop+8,innerBoxH=zoneH-16;
- k.fillStyle='rgba(255,255,255,0.72)';
- k.beginPath(); k.roundRect(x+padX,innerBoxY,w-padX*2,innerBoxH,28); k.fill();
- k.strokeStyle='rgba(205,230,214,0.75)'; k.lineWidth=1.5;
- k.stroke();
+ // Subtle left ink rule (editorial pull-quote style)
+ const useQuoteBar=len>80;
+ const textPadLeft=useQuoteBar?34:0;
+ const maxMsgW=cw-textPadLeft-20;
+ const fontFamily='Georgia, "Times New Roman", serif';
 
- // Pick ideal font size based on message length so short text feels bold & full
- let fontSize=len<=20?76:len<=55?60:len<=110?48:len<=175?41:36;
+ let fontSize=len<=28?76:len<=60?62:len<=110?50:len<=175?43:37;
  let lineHeight=Math.round(fontSize*1.32);
- k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
- let lines=wrapCanvasText(k,cleanMsg,maxMsgW);
- while(fontSize>28 && (lines.length*lineHeight>innerBoxH-128 || lines.length>10)){
-  fontSize-=4;
+ ctx.font=`400 ${fontSize}px ${fontFamily}`;
+ let lines=wrapCanvasText(ctx,cleanMsg,maxMsgW);
+ const maxInnerH=zoneH-128;
+ while(fontSize>28 && (lines.length*lineHeight>maxInnerH || lines.length>11)){
+  fontSize-=3;
   lineHeight=Math.round(fontSize*1.32);
-  k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
-  lines=wrapCanvasText(k,cleanMsg,maxMsgW);
+  ctx.font=`400 ${fontSize}px ${fontFamily}`;
+  lines=wrapCanvasText(ctx,cleanMsg,maxMsgW);
  }
- lines=lines.slice(0,11);
+ lines=lines.slice(0,12);
 
- // Opening & closing oversized decorative quotes
- k.fillStyle='rgba(13,150,101,0.13)';
- k.font='800 170px Georgia, serif';
- k.textAlign='left'; k.textBaseline='top';
- k.fillText('“',x+padX+26,innerBoxY-6);
- k.textAlign='right'; k.textBaseline='bottom';
- k.fillText('”',x+w-padX-26,innerBoxY+innerBoxH+28);
-
- // Subtle sparkle accents inside the quote area
- drawSparkle(k,x+w-padX-54,innerBoxY+52,14,'rgba(217,164,65,0.78)');
- drawSparkle(k,x+padX+56,innerBoxY+innerBoxH-48,11,'rgba(13,150,101,0.48)');
-
- // Centered message text with subtle accent bar for short notes
  const totalTextH=lines.length*lineHeight;
- const isShort=lines.length<=3;
- k.fillStyle='#14281f';
- k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
- k.textAlign=isShort?'center':'left';
- k.textBaseline='middle';
- const startY=innerBoxY+innerBoxH/2-totalTextH/2+lineHeight/2;
- const textX=isShort?x+w/2:x+padX+42;
- lines.forEach((line,i)=>{
-  k.fillText(line,textX,startY+i*lineHeight);
- });
+ const blockTopY=msgTop+(zoneH-totalTextH)/2+16;
 
- if(isShort){
-  const accentW=86,accentY=Math.min(innerBoxY+innerBoxH-42,startY+lines.length*lineHeight+6);
-  const ag=k.createLinearGradient(x+w/2-accentW/2,0,x+w/2+accentW/2,0);
-  ag.addColorStop(0,'#08734d'); ag.addColorStop(1,'#d9a441');
-  k.fillStyle=ag;
-  k.beginPath(); k.roundRect(x+w/2-accentW/2,accentY,accentW,6,3); k.fill();
- }
- k.textAlign='left'; k.textBaseline='alphabetic';
-
- // 7. Optional Spotify mini player card
- if(trackMeta){
-  const sy=footerY-28-spotifyH,sx=x+padX,sw=w-padX*2;
-  const sg=k.createLinearGradient(sx,sy,sx+sw,sy+spotifyH);
-  sg.addColorStop(0,'#172620'); sg.addColorStop(1,'#0f1c17');
-  k.fillStyle=sg;
-  k.beginPath(); k.roundRect(sx,sy,sw,spotifyH,26); k.fill();
-  // Real Spotify album cover (fallback: vinyl disc icon)
-  const vx=sx+56,vy=sy+spotifyH/2;
-  if(trackMeta.coverImg){
-   const ax=sx+22,ay=sy+19,as=76;
-   k.save();
-   k.beginPath(); k.roundRect(ax,ay,as,as,16); k.clip();
-   k.drawImage(trackMeta.coverImg,ax,ay,as,as);
-   k.restore();
-   k.strokeStyle='rgba(255,255,255,0.22)'; k.lineWidth=1.5;
-   k.beginPath(); k.roundRect(ax,ay,as,as,16); k.stroke();
-  }else{
-   k.fillStyle='#0d9665';
-   k.beginPath(); k.arc(vx,vy,33,0,Math.PI*2); k.fill();
-   k.strokeStyle='rgba(255,255,255,0.2)'; k.lineWidth=1.5;
-   k.beginPath(); k.arc(vx,vy,26,0,Math.PI*2); k.stroke();
-   k.fillStyle='#10241c';
-   k.beginPath(); k.arc(vx,vy,19,0,Math.PI*2); k.fill();
-   k.fillStyle='#d9a441';
-   k.beginPath(); k.arc(vx,vy,8,0,Math.PI*2); k.fill();
-  }
-  // Track text
-  const tx=trackMeta.coverImg?sx+118:sx+108;
-  k.fillStyle='#69d6a2'; k.font='800 15px "DM Sans", sans-serif';
-  k.fillText('LAGU PILIHAN · SPOTIFY',tx,sy+38);
-  k.fillStyle='#ffffff'; k.font='800 26px Manrope, sans-serif';
-  k.fillText(fitTextLine(k,trackMeta.title,sw-(tx-sx)-102),tx,sy+69);
-  k.fillStyle='rgba(237,245,239,0.72)'; k.font='600 19px "DM Sans", sans-serif';
-  k.fillText(fitTextLine(k,trackMeta.artist,sw-(tx-sx)-102),tx,sy+96);
-  // Equalizer bars on right
-  const barHeights=[18,32,44,26,36];
-  k.fillStyle='#69d6a2';
-  barHeights.forEach((bh,idx)=>{
-   const bx=sx+sw-78+idx*11;
-   k.beginPath(); k.roundRect(bx,vy-bh/2,6,bh,3); k.fill();
-  });
- }
-
- // 8. Dashed ticket divider line
- k.save();
- k.setLineDash([10,10]);
- k.strokeStyle='#c8ddd0'; k.lineWidth=2.5;
- k.beginPath(); k.moveTo(x+32,footerY); k.lineTo(x+w-32,footerY); k.stroke();
- k.restore();
-
- // 9. Footer: Sender avatar + Dari + School branding
- const sender=String(name||'Anonim').trim()||'Anonim';
- const initial=(sender[0]||'A').toUpperCase();
- const avX=x+padX+36,avY=footerY+86;
- const avGrad=k.createLinearGradient(avX-34,avY-34,avX+34,avY+34);
- avGrad.addColorStop(0,'#08734d'); avGrad.addColorStop(1,'#14b178');
- k.fillStyle=avGrad;
- k.beginPath(); k.arc(avX,avY,34,0,Math.PI*2); k.fill();
- k.fillStyle='#fff'; k.font='800 30px Manrope, sans-serif';
- k.textAlign='center'; k.textBaseline='middle';
- k.fillText(initial,avX,avY+1);
-
- k.textAlign='left'; k.textBaseline='alphabetic';
- k.fillStyle='#5c7466'; k.font='800 16px "DM Sans", sans-serif';
- k.fillText('DARI',x+padX+88,footerY+72);
- k.fillStyle='#14281f'; k.font='800 32px Manrope, sans-serif';
- k.fillText(fitTextLine(k,sender,w-padX*2-360),x+padX+88,footerY+109);
-
- k.textAlign='right';
- k.fillStyle='#08734d'; k.font='800 24px Manrope, sans-serif';
- k.fillText('SMPN 141 Jakarta',x+w-padX,footerY+80);
- k.fillStyle='#68786f'; k.font='600 17px "DM Sans", sans-serif';
- k.fillText('Suara siswa, aksi bersama.',x+w-padX,footerY+108);
- k.textAlign='left';
- k.restore();
-
- // True transparent side ticket notches cut out of the postcard
- k.save();
- k.globalCompositeOperation='destination-out';
- k.beginPath(); k.arc(x,footerY,20,0,Math.PI*2); k.fill();
- k.beginPath(); k.arc(x+w,footerY,20,0,Math.PI*2); k.fill();
- k.restore();
-
- // Composite notched postcard onto main background with deep soft shadow
+ // Oversized muted serif opening quote positioned calmly above the text
  ctx.save();
- ctx.shadowColor='rgba(2,28,18,0.34)';
- ctx.shadowBlur=64;
- ctx.shadowOffsetY=26;
- ctx.drawImage(cardC,0,0);
+ ctx.fillStyle='#d1c7b3';
+ ctx.font='400 156px Georgia, serif';
+ ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+ ctx.fillText('“',px-6,Math.max(msgTop+92,blockTopY-10));
  ctx.restore();
 
- // 10. Outer bottom watermark
- ctx.textAlign='center';
- ctx.fillStyle='rgba(235,250,242,0.82)';
- ctx.font='700 22px "DM Sans", sans-serif';
- ctx.fillText('SAVASTALK  ·  SEBARKAN HAL BAIK DI SAVATSA',W/2,H-58);
- ctx.textAlign='left';
+ if(useQuoteBar){
+  ctx.fillStyle='#0c5c40';
+  ctx.fillRect(px,blockTopY-8,4.5,totalTextH+16);
+ }
 
+ ctx.fillStyle='#16211b';
+ ctx.font=`400 ${fontSize}px ${fontFamily}`;
+ ctx.textAlign='left'; ctx.textBaseline='middle';
+ lines.forEach((line,i)=>{
+  ctx.fillText(line,px+textPadLeft,blockTopY+i*lineHeight+lineHeight/2);
+ });
+
+ // Restrained short green rule beneath short notes
+ if(lines.length<=3){
+  ctx.fillStyle='#0c5c40';
+  ctx.fillRect(px+textPadLeft,Math.min(msgBottom-22,blockTopY+totalTextH+28),68,3.5);
+ }
+
+ // 6. Static matte ink Spotify strip (when Spotify link present)
+ if(spotifyLayout){
+  const {sx,sy,sw,sh}=spotifyLayout;
+  ctx.save();
+  ctx.fillStyle='#161e1a';
+  ctx.beginPath(); ctx.roundRect(sx,sy,sw,sh,8); ctx.fill();
+  ctx.strokeStyle='#2b3630';
+  ctx.lineWidth=1.4;
+  ctx.strokeRect(sx+0.7,sy+0.7,sw-1.4,sh-1.4);
+
+  // Album cover square (or vinyl base drawn by dynamic pass)
+  const artX=sx+24,artY=sy+23,artS=128;
+  if(trackMeta.coverImg){
+   ctx.save();
+   ctx.beginPath(); ctx.roundRect(artX,artY,artS,artS,4); ctx.clip();
+   ctx.drawImage(trackMeta.coverImg,artX,artY,artS,artS);
+   ctx.restore();
+   ctx.strokeStyle='rgba(244,239,230,0.24)';
+   ctx.lineWidth=1.2;
+   ctx.strokeRect(artX,artY,artS,artS);
+  }else{
+   drawMinimalVinyl(ctx,spotifyLayout.vinylCx,spotifyLayout.vinylCy,spotifyLayout.vinylR,0);
+  }
+
+  // Track metadata
+  const tx=sx+176;
+  const maxTrackW=sw-176-250;
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#7ec4a2';
+  ctx.beginPath(); ctx.arc(tx+5,sy+42,4.5,0,Math.PI*2); ctx.fill();
+  ctx.font='700 15px "DM Sans", sans-serif';
+  drawTrackedText(ctx,'SPOTIFY  ·  LAGU PILIHAN',tx+18,sy+47,1.4,'left');
+
+  ctx.fillStyle='#f4efe6';
+  ctx.font='800 32px Manrope, sans-serif';
+  ctx.fillText(fitTextLine(ctx,trackMeta.title,maxTrackW),tx,sy+86);
+
+  ctx.fillStyle='#b6beb8';
+  ctx.font='500 21px "DM Sans", sans-serif';
+  ctx.fillText(fitTextLine(ctx,trackMeta.artist,maxTrackW),tx,sy+116);
+  ctx.restore();
+ }
+
+ // 7. Clean editorial footer
+ ctx.fillStyle='#19241e';
+ ctx.fillRect(px,footerRuleY,cw,2.2);
+
+ const sender=String(name||'Anonim').trim()||'Anonim';
+ const initial=(sender[0]||'A').toUpperCase();
+ ctx.save();
+ ctx.fillStyle='#0c5c40';
+ ctx.fillRect(px,footerRuleY+24,58,58);
+ ctx.fillStyle='#f4efe6';
+ ctx.font='800 29px Manrope, sans-serif';
+ ctx.textAlign='center'; ctx.textBaseline='middle';
+ ctx.fillText(initial,px+29,footerRuleY+54);
+ ctx.restore();
+
+ ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+ ctx.fillStyle='#5c584e';
+ ctx.font='700 16px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'DARI',px+76,footerRuleY+44,2,'left');
+ ctx.fillStyle='#16211b';
+ ctx.font='800 31px Manrope, sans-serif';
+ ctx.fillText(fitTextLine(ctx,sender,cw-470),px+76,footerRuleY+78);
+
+ ctx.fillStyle='#0c5c40';
+ ctx.font='700 16px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'SUARA SISWA, AKSI BERSAMA',px+cw,footerRuleY+46,1.4,'right');
+ ctx.fillStyle='#5c584e';
+ ctx.font='500 17px "DM Sans", sans-serif';
+ drawTrackedText(ctx,'SAVATSA  ·  SMPN 141 JAKARTA',px+cw,footerRuleY+76,1.0,'right');
+
+ return {staticCanvas,spotifyLayout};
+}
+async function buildMenfessCanvas(payload){
+ const {staticCanvas,spotifyLayout}=await prepareMenfessScene(payload);
+ const c=document.createElement('canvas');
+ c.width=MF_CARD_W; c.height=MF_CARD_H;
+ const ctx=c.getContext('2d');
+ ctx.drawImage(staticCanvas,0,0);
+ if(spotifyLayout) drawEditorialSpotifyDynamic(ctx,spotifyLayout,1.4,0.42);
  return c;
 }
 async function shareMenfessAsImage(payload){
@@ -1225,13 +1239,183 @@ async function shareMenfessAsImage(payload){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
  toast('Gambar menfess disimpan!');
 }
+function pickVideoMimeType(){
+ if(typeof MediaRecorder==='undefined' || typeof MediaRecorder.isTypeSupported!=='function') return '';
+ const candidates=[
+  'video/mp4;codecs=avc1.42E01E',
+  'video/mp4;codecs=avc1',
+  'video/mp4',
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm'
+ ];
+ return candidates.find(t=>MediaRecorder.isTypeSupported(t))||'';
+}
+async function openMenfessVideoModal(payload){
+ if(document.querySelector('.mf-video-overlay')) return;
+ const canRecord=typeof HTMLCanvasElement.prototype.captureStream==='function' && typeof MediaRecorder!=='undefined';
+ if(!canRecord){
+  toast('Browser belum mendukung rekam video. Menyimpan sebagai gambar...');
+  await shareMenfessAsImage(payload);
+  return;
+ }
+ const mimeType=pickVideoMimeType();
+ const previous=document.activeElement;
+ const overlay=document.createElement('div');
+ overlay.className='mf-video-overlay';
+ overlay.setAttribute('role','presentation');
+ overlay.innerHTML=`<div class="mf-video-dialog" role="dialog" aria-modal="true" aria-labelledby="mfVideoTitle" tabindex="-1">
+  <div class="mf-video-head">
+   <div>
+    <h3 id="mfVideoTitle">Menyiapkan Video Menfess</h3>
+    <p class="mf-video-sub">Tanpa suara · Equalizer bergerak</p>
+   </div>
+   <button type="button" class="mf-video-close" aria-label="Tutup">×</button>
+  </div>
+  <div class="mf-video-stage">
+   <canvas class="mf-video-canvas" width="${MF_CARD_W}" height="${MF_CARD_H}"></canvas>
+   <video class="mf-video-player" controls autoplay loop muted playsinline hidden></video>
+   <div class="mf-video-loading">Memuat desain &amp; sampul lagu...</div>
+  </div>
+  <div class="mf-video-progress-wrap">
+   <div class="mf-video-progress-bar"><span class="mf-video-progress-fill"></span></div>
+   <span class="mf-video-status">Menyiapkan kanvas...</span>
+  </div>
+  <div class="mf-video-actions">
+   <button type="button" class="btn outline mf-video-cancel">Batal</button>
+   <button type="button" class="btn primary mf-video-share" hidden>Simpan / Bagikan</button>
+   <a class="btn secondary mf-video-download" hidden download>Unduh Video</a>
+  </div>
+ </div>`;
+ document.body.appendChild(overlay);
+ document.body.classList.add('mf-video-open');
+
+ const dialog=overlay.querySelector('.mf-video-dialog');
+ const titleEl=overlay.querySelector('#mfVideoTitle');
+ const subEl=overlay.querySelector('.mf-video-sub');
+ const canvas=overlay.querySelector('.mf-video-canvas');
+ const videoEl=overlay.querySelector('.mf-video-player');
+ const loadingEl=overlay.querySelector('.mf-video-loading');
+ const progressFill=overlay.querySelector('.mf-video-progress-fill');
+ const statusEl=overlay.querySelector('.mf-video-status');
+ const cancelBtn=overlay.querySelector('.mf-video-cancel');
+ const shareBtn=overlay.querySelector('.mf-video-share');
+ const dlLink=overlay.querySelector('.mf-video-download');
+ const closeBtn=overlay.querySelector('.mf-video-close');
+
+ let closed=false,rafId=0,recorder=null,stream=null,videoUrl='',recordedFile=null;
+ const cleanup=()=>{
+  if(closed) return;
+  closed=true;
+  if(rafId) cancelAnimationFrame(rafId);
+  try{if(recorder && recorder.state!=='inactive') recorder.stop();}catch{}
+  try{stream?.getTracks().forEach(t=>t.stop());}catch{}
+  if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl='';}
+  document.removeEventListener('keydown',onKey);
+  overlay.classList.remove('open');
+  setTimeout(()=>{overlay.remove();document.body.classList.remove('mf-video-open');previous?.focus?.({preventScroll:true});},180);
+ };
+ const onKey=e=>{
+  if(e.key==='Escape'){e.preventDefault();cleanup();}
+ };
+ document.addEventListener('keydown',onKey);
+ closeBtn.addEventListener('click',cleanup);
+ cancelBtn.addEventListener('click',cleanup);
+ overlay.addEventListener('click',e=>{if(e.target===overlay)cleanup();});
+ requestAnimationFrame(()=>overlay.classList.add('open'));
+ dialog.focus({preventScroll:true});
+
+ try{
+  const {staticCanvas,spotifyLayout}=await prepareMenfessScene(payload);
+  if(closed) return;
+  loadingEl.hidden=true;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(staticCanvas,0,0);
+  if(spotifyLayout) drawEditorialSpotifyDynamic(ctx,spotifyLayout,0,0.16);
+
+  stream=canvas.captureStream(30);
+  const recOpts={videoBitsPerSecond:3000000};
+  if(mimeType) recOpts.mimeType=mimeType;
+  recorder=new MediaRecorder(stream,recOpts);
+  const chunks=[];
+  recorder.ondataavailable=e=>{if(e.data && e.data.size>0) chunks.push(e.data);};
+
+  const donePromise=new Promise((resolve,reject)=>{
+   recorder.onerror=e=>reject(e.error||new Error('Gagal merekam video.'));
+   recorder.onstop=()=>resolve();
+  });
+
+  const startMs=performance.now();
+  statusEl.textContent='Merekam equalizer... 0%';
+  recorder.start(100);
+
+  const tick=now=>{
+   if(closed) return;
+   const elapsed=now-startMs;
+   const pct=Math.min(1,elapsed/MF_VIDEO_DURATION_MS);
+   ctx.drawImage(staticCanvas,0,0);
+   if(spotifyLayout){
+    drawEditorialSpotifyDynamic(ctx,spotifyLayout,elapsed/1000,0.16+pct*0.72);
+   }
+   progressFill.style.width=`${Math.round(pct*100)}%`;
+   statusEl.textContent=`Merekam equalizer... ${Math.round(pct*100)}%`;
+   if(elapsed<MF_VIDEO_DURATION_MS){
+    rafId=requestAnimationFrame(tick);
+   }else{
+    try{if(recorder && recorder.state!=='inactive') recorder.stop();}catch{}
+    try{stream?.getTracks().forEach(t=>t.stop());}catch{}
+   }
+  };
+  rafId=requestAnimationFrame(tick);
+  await donePromise;
+  if(closed) return;
+
+  const actualType=recorder.mimeType||mimeType||'video/webm';
+  const ext=actualType.includes('mp4')?'mp4':'webm';
+  const blob=new Blob(chunks,{type:actualType});
+  if(!blob.size) throw new Error('Video kosong.');
+  const filename=`savastalk-menfess.${ext}`;
+  recordedFile=new File([blob],filename,{type:actualType});
+  videoUrl=URL.createObjectURL(blob);
+
+  canvas.hidden=true;
+  videoEl.src=videoUrl;
+  videoEl.hidden=false;
+  videoEl.play().catch(()=>{});
+  progressFill.style.width='100%';
+  titleEl.textContent='Video Menfess Siap!';
+  subEl.textContent=`Format ${ext.toUpperCase()} · 5,5 detik · Tanpa suara`;
+  const canNativeShare=Boolean(navigator.canShare && navigator.canShare({files:[recordedFile]}));
+  statusEl.textContent=canNativeShare?'Ketuk Simpan / Bagikan atau Unduh Video.':'Ketuk Unduh Video untuk menyimpan.';
+  if(canNativeShare){
+   shareBtn.hidden=false;
+   shareBtn.onclick=async()=>{
+    try{await navigator.share({files:[recordedFile],title:'Menfess Savastalk'});}
+    catch(err){if(err.name!=='AbortError') toast('Gagal membagikan, gunakan tombol Unduh Video.');}
+   };
+  }
+  dlLink.onclick=()=>toast('Video menfess diunduh!');
+  toast('Video menfess siap disimpan!');
+ }catch(err){
+  if(closed) return;
+  console.warn('Ekspor video gagal:',err);
+  cleanup();
+  toast('Gagal membuat video, menyimpan sebagai gambar...');
+  try{await shareMenfessAsImage(payload);}catch{toast('Gagal membuat gambar menfess.');}
+ }
+}
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('.share-mf-img'); if(!btn)return;
+ const payload={name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date,spotifyUrl:btn.dataset.spotify||''};
+ if(btn.dataset.mode==='video' || payload.spotifyUrl){
+  await openMenfessVideoModal(payload);
+  return;
+ }
  btn.disabled=true;
  const prev=btn.innerHTML;
  btn.textContent='Menyiapkan...';
  try{
-  await shareMenfessAsImage({name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date,spotifyUrl:btn.dataset.spotify||''});
+  await shareMenfessAsImage(payload);
  }catch{toast('Gagal membuat gambar menfess.');}
  finally{btn.innerHTML=prev;btn.disabled=false;}
 });
