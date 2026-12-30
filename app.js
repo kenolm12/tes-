@@ -1055,8 +1055,8 @@ function pickVideoMimeType(){
   'video/mp4;codecs=avc1.42E01E',
   'video/mp4;codecs=avc1',
   'video/mp4',
-  'video/webm;codecs=vp9',
   'video/webm;codecs=vp8',
+  'video/webm;codecs=vp9',
   'video/webm'
  ];
  return types.find(t=>MediaRecorder.isTypeSupported(t))||'';
@@ -1082,25 +1082,45 @@ async function shareMenfessAsVideo(payload){
   throw new Error('Browser ini belum mendukung pembuatan video.');
  }
  const DURATION_MS=25000;
- const FPS=30;
+ const FPS=25;
+ const FRAME_MS=1000/FPS;
  const baseC=await buildMenfessCanvas(payload,{skipEq:true});
  const eq=baseC.__eqMeta;
  if(!eq){
   throw new Error('Menfess ini tidak memiliki tautan lagu Spotify.');
  }
+
+ // Render ke resolusi 720x900 (4:5 tajam & ringan agar encoder HP tidak drop frame)
+ const VW=720,VH=900;
+ const scale=VW/baseC.width;
  const liveC=document.createElement('canvas');
- liveC.width=baseC.width; liveC.height=baseC.height;
+ liveC.width=VW; liveC.height=VH;
  if(!liveC.captureStream){
   throw new Error('Browser ini belum mendukung perekaman canvas.');
  }
  const ctx=liveC.getContext('2d');
- ctx.drawImage(baseC,0,0);
- drawEqualizerBars(ctx,eq,0,false);
+ ctx.drawImage(baseC,0,0,VW,VH);
+ const scaledEq={
+  startX:eq.startX*scale,
+  step:eq.step*scale,
+  barW:eq.barW*scale,
+  cy:eq.cy*scale,
+  minH:eq.minH*scale,
+  maxH:eq.maxH*scale,
+  px:eq.px*scale,
+  py:eq.py*scale,
+  pw:eq.pw*scale,
+  ph:eq.ph*scale,
+  barX:eq.barX*scale,
+  barY:eq.barY*scale,
+  barWTotal:eq.barWTotal*scale
+ };
+ drawEqualizerBars(ctx,scaledEq,0,false);
 
  // Tampilkan dialog progres + preview hidup saat merekam 25 detik
  const overlay=document.createElement('div');
  overlay.className='vid-rec-overlay';
- overlay.innerHTML=`<div class="vid-rec-box" role="dialog" aria-modal="true" aria-labelledby="vidRecTitle"><h3 id="vidRecTitle">Membuat video 25 detik</h3><p class="vid-rec-sub">Equalizer bergerak otomatis (tanpa audio Spotify). Jangan tutup halaman sampai selesai.</p><div class="vid-rec-preview"></div><div class="vid-rec-bar"><span id="vidRecFill"></span></div><div class="vid-rec-meta"><span id="vidRecTime">0 / 25 dtk</span><span id="vidRecPct">0%</span></div><button type="button" class="btn outline vid-rec-cancel">Batal</button></div>`;
+ overlay.innerHTML=`<div class="vid-rec-box" role="dialog" aria-modal="true" aria-labelledby="vidRecTitle"><h3 id="vidRecTitle">Membuat video 25 detik</h3><p class="vid-rec-sub">Equalizer bergerak otomatis (tanpa audio Spotify). Biarkan layar tetap menyala sampai 100%.</p><div class="vid-rec-preview"></div><div class="vid-rec-bar"><span id="vidRecFill"></span></div><div class="vid-rec-meta"><span id="vidRecTime">0 / 25 dtk</span><span id="vidRecPct">0%</span></div><button type="button" class="btn outline vid-rec-cancel">Batal</button></div>`;
  overlay.querySelector('.vid-rec-preview').appendChild(liveC);
  document.body.appendChild(overlay);
  document.body.classList.add('mf-card-open');
@@ -1112,11 +1132,18 @@ async function shareMenfessAsVideo(payload){
 
  let cancelled=false;
  const mimeType=pickVideoMimeType();
- const stream=liveC.captureStream(FPS);
+ // Gunakan captureStream(0) + requestFrame() jika tersedia agar setiap frame dikirim konsisten
+ const manualFrame=typeof CanvasCaptureMediaStreamTrack!=='undefined' && typeof CanvasCaptureMediaStreamTrack.prototype.requestFrame==='function';
+ const stream=liveC.captureStream(manualFrame?0:FPS);
+ const videoTrack=stream.getVideoTracks()[0];
+ const pushFrame=()=>{if(manualFrame && videoTrack?.requestFrame) try{videoTrack.requestFrame();}catch{}};
+
  const chunks=[];
  let recorder;
+ const recOpts={videoBitsPerSecond:1800000};
+ if(mimeType) recOpts.mimeType=mimeType;
  try{
-  recorder=mimeType?new MediaRecorder(stream,{mimeType,videoBitsPerSecond:3500000}):new MediaRecorder(stream,{videoBitsPerSecond:3500000});
+  recorder=new MediaRecorder(stream,recOpts);
  }catch{
   recorder=new MediaRecorder(stream);
  }
@@ -1127,44 +1154,84 @@ async function shareMenfessAsVideo(payload){
  });
 
  const startTime=performance.now();
+ let lastDraw=0;
+ let rafId=null;
  let timerId=null;
+ const drawAt=elapsed=>{
+  const ratio=Math.min(1,elapsed/DURATION_MS);
+  const sec=Math.min(25,Math.floor(elapsed/1000));
+  // Redraw area equalizer saja agar ringan & mulus
+  ctx.drawImage(baseC,eq.px,eq.py,eq.pw,eq.ph,scaledEq.px,scaledEq.py,scaledEq.pw,scaledEq.ph);
+  drawEqualizerBars(ctx,scaledEq,elapsed/1000,false);
+  // Garis progres tipis di tepi bawah bar lagu
+  ctx.fillStyle='rgba(247,244,236,0.16)';
+  ctx.fillRect(scaledEq.barX,scaledEq.barY,scaledEq.barWTotal,Math.max(2,3*scale));
+  ctx.fillStyle='#63d49b';
+  ctx.fillRect(scaledEq.barX,scaledEq.barY,scaledEq.barWTotal*ratio,Math.max(2,3*scale));
+  pushFrame();
+
+  const pct=Math.round(ratio*100);
+  fillEl.style.width=`${pct}%`;
+  timeEl.textContent=`${sec} / 25 dtk`;
+  pctEl.textContent=`${pct}%`;
+ };
+ const stopLoops=()=>{
+  if(rafId!==null){cancelAnimationFrame(rafId);rafId=null;}
+  if(timerId!==null){clearInterval(timerId);timerId=null;}
+ };
  const cleanup=()=>{
-  if(timerId){clearInterval(timerId);timerId=null;}
+  stopLoops();
   stream.getTracks().forEach(t=>t.stop());
   overlay.remove();
-  // Pertahankan scroll lock jika popout menfess masih terbuka
   if(!document.querySelector('.mf-card-overlay')) document.body.classList.remove('mf-card-open');
  };
  cancelBtn.addEventListener('click',()=>{
   cancelled=true;
+  stopLoops();
   if(recorder.state!=='inactive') recorder.stop();
  });
 
+ const finishIfDone=elapsed=>{
+  if(elapsed>=DURATION_MS && recorder.state!=='inactive'){
+   stopLoops();
+   drawAt(DURATION_MS);
+   setTimeout(()=>{
+    if(recorder.state!=='inactive') recorder.stop();
+   },120);
+   return true;
+  }
+  return false;
+ };
+
+ const step=(now=performance.now())=>{
+  if(cancelled || recorder.state==='inactive')return;
+  const elapsed=now-startTime;
+  if(now-lastDraw>=FRAME_MS || elapsed>=DURATION_MS){
+   lastDraw=now;
+   drawAt(elapsed);
+  }
+  if(!finishIfDone(elapsed)){
+   rafId=requestAnimationFrame(step);
+  }
+ };
+
  try{
-  recorder.start(250);
+  // Tanpa timeslice agar durasi container MP4/WebM difinalisasi utuh saat stop()
+  recorder.start();
+  drawAt(0);
+  lastDraw=performance.now();
+  rafId=requestAnimationFrame(step);
+  // Cadangan ringan agar timer tetap maju meski frame rate browser sempat melambat
   timerId=setInterval(()=>{
-   const elapsed=performance.now()-startTime;
-   const ratio=Math.min(1,elapsed/DURATION_MS);
-   const sec=Math.min(25,Math.floor(elapsed/1000));
-   // Redraw only the small equalizer patch for smooth, lightweight encoding
-   ctx.drawImage(baseC,eq.px,eq.py,eq.pw,eq.ph,eq.px,eq.py,eq.pw,eq.ph);
-   drawEqualizerBars(ctx,eq,elapsed/1000,false);
-   // Subtle playback progress line along the bottom edge of the dark player bar
-   ctx.fillStyle='rgba(247,244,236,0.16)';
-   ctx.fillRect(eq.barX,eq.barY,eq.barWTotal,3);
-   ctx.fillStyle='#63d49b';
-   ctx.fillRect(eq.barX,eq.barY,eq.barWTotal*ratio,3);
-
-   const pct=Math.round(ratio*100);
-   fillEl.style.width=`${pct}%`;
-   timeEl.textContent=`${sec} / 25 dtk`;
-   pctEl.textContent=`${pct}%`;
-
-   if(elapsed>=DURATION_MS && recorder.state!=='inactive'){
-    clearInterval(timerId); timerId=null;
-    recorder.stop();
+   if(cancelled || recorder.state==='inactive')return;
+   const now=performance.now();
+   const elapsed=now-startTime;
+   if(now-lastDraw>=FRAME_MS*2){
+    lastDraw=now;
+    drawAt(elapsed);
    }
-  },Math.round(1000/FPS));
+   finishIfDone(elapsed);
+  },250);
 
   await stopPromise;
   if(cancelled){toast('Pembuatan video dibatalkan.');return;}
