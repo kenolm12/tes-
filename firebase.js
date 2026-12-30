@@ -1,7 +1,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc, onSnapshot, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { getMessaging, getToken, isSupported, onMessage } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js";
 
 // Konfigurasi Firebase project Savastalk yang sudah dipakai pada versi sebelumnya.
@@ -38,14 +38,10 @@ window.savaDB = {
  async loadPapan(){ const s=await getDocs(query(collection(db,'papan'),orderBy('createdAt','desc'))); return s.docs.map(x=>x.data()); },
  async addLaporan(menfessId){ await addDoc(collection(db,'laporan'),{menfessId,createdAt:serverTimestamp()}); },
  async loadLaporan(){ const s=await getDocs(collection(db,'laporan')); return s.docs.map(x=>x.data().menfessId); },
- async deleteMenfess(id){ await deleteDoc(doc(db,'menfess',id)); },
- async loadPublicStats(){ const s=await getDoc(doc(db,'stats','ringkasan')); if(!s.exists()) return null; const d=s.data()||{}; return {aspirasi:Number(d.aspirasi)||0,laporan:Number(d.laporan)||0}; },
- async incrementPublicStat(type){ const field=type==='laporan'?'laporan':'aspirasi'; try{ await updateDoc(doc(db,'stats','ringkasan'),{[field]:increment(1)}); }catch(err){ console.warn('Stat publik belum dapat diperbarui:',err?.code||err); } },
- async syncPublicStats(rows){ const list=Array.isArray(rows)?rows:[]; const laporanCount=list.filter(x=>x?.type==='laporan').length; const aspirasiCount=list.length-laporanCount; try{ await setDoc(doc(db,'stats','ringkasan'),{aspirasi:aspirasiCount,laporan:laporanCount,updatedAt:serverTimestamp()},{merge:true}); }catch(err){ console.warn('Sinkronisasi stat publik dilewati:',err?.code||err); } }
+ async deleteMenfess(id){ await deleteDoc(doc(db,'menfess',id)); }
 };
 window.dispatchEvent(new Event('sava-db-ready'));
 try { const posts=await window.savaDB.loadMenfess(); window.dispatchEvent(new CustomEvent('sava-menfess-loaded',{detail:posts})); } catch(err) { console.warn('Menfess Firestore belum dapat dibaca:',err); }
-try { const stats=await window.savaDB.loadPublicStats(); if(stats){ window.cloudStatsCache=stats; window.dispatchEvent(new CustomEvent('sava-stats-loaded',{detail:stats})); } } catch(err) { console.warn('Statistik publik belum dapat dibaca:',err?.code||err); }
 window.addEventListener('sava-menfess-loaded',e=>{ window.cloudMenfessCache=e.detail; document.dispatchEvent(new Event('sava-refresh-cloud')); });
 const loginPanel = document.getElementById('osisLoginPanel');
 const dashboard = document.getElementById('osisDashboard');
@@ -77,7 +73,7 @@ document.getElementById('osisLogoutBtn').addEventListener('click', async () => {
 
 let stopLaporan;
 onAuthStateChanged(auth, async (user) => {
-  if(!user){ stopLaporan?.(); stopLaporan=null; window.dispatchEvent(new Event('sava-admin-logout')); }
+  if(!user){ stopLaporan?.(); stopLaporan=null; }
   const allowedEmail = 'osismpk141@sch.id';
   const isAuthorized = !!user && (user.email || '').toLowerCase() === allowedEmail;
   loginPanel.hidden = isAuthorized;
@@ -85,7 +81,7 @@ onAuthStateChanged(auth, async (user) => {
   if (isAuthorized) {
     document.getElementById('osisSignedInAs').textContent = 'Login sebagai ' + user.email;
     // Pastikan tampilan dashboard menampilkan data lokal setelah login.
-    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); window.savaDB.syncPublicStats(rows); stopLaporan?.(); stopLaporan=onSnapshot(collection(db,'laporan'),s=>window.dispatchEvent(new CustomEvent('sava-laporan-loaded',{detail:s.docs.map(x=>x.data().menfessId)})),err=>{loginMessage.textContent='Laporan menfess tidak bisa dibaca: '+err.code;console.warn(err);}); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
+    try { const rows=await window.savaDB.loadAspirasi(); window.dispatchEvent(new CustomEvent('sava-aspirasi-loaded',{detail:rows})); stopLaporan?.(); stopLaporan=onSnapshot(collection(db,'laporan'),s=>window.dispatchEvent(new CustomEvent('sava-laporan-loaded',{detail:s.docs.map(x=>x.data().menfessId)})),err=>{loginMessage.textContent='Laporan menfess tidak bisa dibaca: '+err.code;console.warn(err);}); } catch(err) { loginMessage.textContent='Login berhasil, tetapi data Firestore tidak dapat dibaca. Periksa Rules.'; }
   } else if (user) {
     signOut(auth);
     loginMessage.textContent = 'Akun ini tidak termasuk akun pengurus OSIS yang diizinkan.';

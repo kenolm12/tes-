@@ -2,40 +2,49 @@
 const $=s=>document.querySelector(s);
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
 const save=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
-let cloudAspirations=[]; let cloudMenfess=[]; let laporan=[];
+let cloudAspirations=[]; let cloudMenfess=[]; let laporan=[]; let adminTypeFilter='all';
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
 function ticketCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';const bytes=crypto.getRandomValues(new Uint8Array(6));return 'SAVA-'+Array.from(bytes,b=>chars[b%chars.length]).join('')}
 // shortcut: jeda hanya di browser, bisa diakali; aktifkan Firebase App Check kalau ada spam sungguhan.
 function cekJeda(k){const s=Math.ceil((60000-(Date.now()-Number(read('jeda_'+k)||0)))/1000);if(s>0)throw new Error(`Tunggu ${s} detik sebelum mengirim lagi.`)}
+function isLaporanItem(x){return x?.type==='laporan'}
 function refresh(){
- const a=cloudAspirations,m=cloudMenfess;
+ const a=cloudAspirations.filter(x=>!isLaporanItem(x)),m=cloudMenfess;
  ['#heroCount','#statAspirasi'].forEach(s=>$(s).textContent=a.length);
  ['#heroMenfess','#statMenfess'].forEach(s=>$(s).textContent=m.length);
  renderAdmin();renderMenfess();renderAdminMenfess();
 }
-const aspAnon=$('#aspAnon'), aspName=$('#aspName');
-aspAnon.addEventListener('change',()=>{
-  if(aspAnon.checked){
-    aspName.value='Anonim';
-    aspName.readOnly=true;
-    aspName.classList.add('is-anonymous');
-  }else{
-    aspName.value='';
-    aspName.readOnly=false;
-    aspName.classList.remove('is-anonymous');
-    aspName.focus();
-  }
-});
-$('#aspirationForm').addEventListener('reset',()=>{
-  requestAnimationFrame(()=>{
-    aspName.readOnly=false;
-    aspName.classList.remove('is-anonymous');
-  });
-});
-function cekKataKasar(...texts){
+function bindAnonToggle(checkbox,input,form){
+ if(!checkbox||!input||!form)return;
+ checkbox.addEventListener('change',()=>{
+   if(checkbox.checked){
+     input.value='Anonim';
+     input.readOnly=true;
+     input.classList.add('is-anonymous');
+   }else{
+     input.value='';
+     input.readOnly=false;
+     input.classList.remove('is-anonymous');
+     input.focus();
+   }
+ });
+ form.addEventListener('reset',()=>{
+   requestAnimationFrame(()=>{
+     input.readOnly=false;
+     input.classList.remove('is-anonymous');
+   });
+ });
+}
+bindAnonToggle($('#aspAnon'),$('#aspName'),$('#aspirationForm'));
+bindAnonToggle($('#lprAnon'),$('#lprName'),$('#laporanForm'));
+function cekPrivasiTelepon(...texts){
  const combined=texts.filter(Boolean).join(' ');
  if(/(?:\+62|62|08)\d{7,12}/.test(combined.replace(/[\s-]/g,''))) throw new Error('Jangan mencantumkan nomor telepon atau kontak pribadi.');
+ return combined;
+}
+function cekKataKasar(...texts){
+ const combined=cekPrivasiTelepon(...texts);
  const bad=/\b(anjing|anjir|anjg|asu|bangsat|bgst|babi|bajingan|bego|tolol|goblok|idiot|kontol|kntl|memek|mmk|ngentot|ngentd|entot|pepek|perek|pelacur|jablay|jembut|jancok|jancuk|tai|taik|brengsek|kampret|keparat|monyet|kunyuk|bacot|bacod|pantek|puki|kimak|lonte|sundal|pecun)\b/i;
  if(bad.test(combined)) throw new Error('Pesan mengandung kata yang kurang pantas. Yuk gunakan bahasa yang sopan.');
 }
@@ -47,7 +56,7 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   const name=anonymous?'Anonim':($('#aspName').value.trim()||'Anonim');
   const title=$('#aspTitle').value.trim(),message=$('#aspMessage').value.trim();
   cekKataKasar(title,message,anonymous?'':name);
-  const item={code:ticketCode(),category:$('#aspCategory').value,name,anonymous,title,message,date:new Date().toISOString(),status:'Baru'};
+  const item={code:ticketCode(),type:'aspirasi',category:$('#aspCategory').value,name,anonymous,title,message,date:new Date().toISOString(),status:'Baru'};
   if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_asp',Date.now()); cloudAspirations.unshift(item);
   watchTicket(item); renderMyTickets();
@@ -55,6 +64,26 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
   e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
  } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
+ finally {button.disabled=false;}
+});
+$('#laporanForm')?.addEventListener('submit',async e=>{
+ e.preventDefault(); const button=e.target.querySelector('button[type=submit]'); button.disabled=true;
+ try {
+  cekJeda('lpr');
+  const anonymous=$('#lprAnon').checked;
+  const name=anonymous?'Anonim':($('#lprName').value.trim()||'Anonim');
+  const category=$('#lprType').value;
+  const chronology=$('#lprChronology').value.trim();
+  cekPrivasiTelepon(chronology,anonymous?'':name);
+  const title=`Laporan: ${category}`;
+  const item={code:ticketCode(),type:'laporan',category,name,anonymous,title,message:chronology,date:new Date().toISOString(),status:'Baru'};
+  if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
+  await window.savaDB.addAspirasi(item); save('jeda_lpr',Date.now()); cloudAspirations.unshift(item);
+  watchTicket(item); renderMyTickets();
+  $('#lprResult').classList.add('show');$('#lprResult').innerHTML=`<b>Terima kasih, laporan kamu berhasil dikirim.</b><p>Kode tiket laporan:</p><div class="ticket">${item.code}</div><p class="hint">Laporanmu masuk ke dashboard admin secara privat dan tidak ditampilkan di papan publik. Simpan kode ini untuk memantau tindak lanjut.</p><button class="btn secondary" type="button" id="copyLaporanTicket">Salin kode</button>`;
+  $('#copyLaporanTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket laporan disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
+  e.target.reset();refresh();toast('Laporan berhasil dikirim.');
+ } catch(err) { toast('Gagal mengirim laporan: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
  finally {button.disabled=false;}
 });
 async function track(){
@@ -65,7 +94,8 @@ async function track(){
   syncTicketUpdate(item,{notify:false});
   const watched=isTicketWatched(item.code);
   const statusClass=item.status==='Selesai'?'status done':'status';
-  $('#trackResult').innerHTML=`<div><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="${statusClass}">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span><div class="track-watch-row"><span class="hint">${watched?'Tiket ini sedang dipantau untuk notifikasi tanggapan OSIS.':'Pantau tiket ini untuk dapat notifikasi saat OSIS menanggapi.'}</span><button type="button" class="btn ${watched?'outline':'secondary'} watch-btn" id="trackWatchBtn">${watched?'✓ Sedang Dipantau':'<svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Pantau Tanggapan'}</button></div></div>`;
+  const typeBadge=isLaporanItem(item)?'<span class="type-badge laporan">Laporan</span> ':'<span class="type-badge aspirasi">Aspirasi</span> ';
+  $('#trackResult').innerHTML=`<div><div class="entry-title-wrap">${typeBadge}<b>${escapeHTML(item.title)}</b></div><p>${escapeHTML(item.category)} · ${new Date(item.date).toLocaleDateString('id-ID')}</p><span class="${statusClass}">${escapeHTML(item.status)}</span><p>${escapeHTML(item.message)}</p>${item.response?`<div class="entry-response"><b>Tanggapan OSIS:</b><p>${escapeHTML(item.response)}</p></div>`:''}<span class="hint">Kode: ${escapeHTML(item.code)}</span><div class="track-watch-row"><span class="hint">${watched?'Tiket ini sedang dipantau untuk notifikasi tanggapan OSIS.':'Pantau tiket ini untuk dapat notifikasi saat OSIS menanggapi.'}</span><button type="button" class="btn ${watched?'outline':'secondary'} watch-btn" id="trackWatchBtn">${watched?'✓ Sedang Dipantau':'<svg class="sava-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Pantau Tanggapan'}</button></div></div>`;
   $('#trackWatchBtn')?.addEventListener('click',()=>{
    if(isTicketWatched(item.code)){unwatchTicket(item.code);toast('Pemantauan tiket dihentikan.');}
    else{watchTicket(item);toast('Tiket dipantau! Kamu akan diberi tahu jika OSIS menanggapi.');}
@@ -162,14 +192,43 @@ function renderMenfess(){
   const spotify=spotifyTrackUrl(x.spotifyUrl||'');
   const player=spotify?`<iframe class="mf-spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(spotify.id)}" title="Pemutar Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a class="mf-track-link" href="${escapeHTML(spotify.url)}" target="_blank" rel="noopener noreferrer">Buka lagu di Spotify ↗</a>`:'';
   const shareBtn=`<button type="button" class="share-mf-img" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}" data-spotify="${escapeHTML(spotify?.url||'')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Simpan Gambar</button>`;
-  const videoBtn=spotify?`<button type="button" class="share-mf-video" data-name="${escapeHTML(x.name)}" data-to="${escapeHTML(x.to||'Umum')}" data-msg="${escapeHTML(x.message)}" data-date="${escapeHTML(new Date(x.date).toLocaleDateString('id-ID'))}" data-spotify="${escapeHTML(spotify.url)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8Z"/></svg> Simpan Video</button>`:'';
   const reportBtn=x.id?`<button type="button" class="lapor" data-id="${escapeHTML(x.id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20zM12 10v5m0 3h.01"/></svg> Laporkan</button>`:'';
-  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}<div class="mf-expanded-actions">${shareBtn}${videoBtn}${reportBtn}</div></article>`;
+  return `<article class="post"><div class="post-top"><b>${escapeHTML(x.name)}</b><span>${new Date(x.date).toLocaleDateString('id-ID')} · <span class="posttag">Pesan positif</span></span></div><div class="post-to-row"><span class="post-to-badge">Untuk: ${escapeHTML(x.to||'Umum')}</span></div><p>${escapeHTML(x.message)}</p>${player}<div class="mf-expanded-actions">${shareBtn}${reportBtn}</div></article>`;
  }).join(''):'<div class="empty">Belum ada pesan. Jadilah yang pertama menyebarkan hal baik!</div>';
 }
+function getFilteredAdminItems(){
+ const q=($('#adminSearch')?.value||'').toLowerCase(),st=$('#adminStatusFilter')?.value||'',cat=$('#adminCatFilter')?.value||'';
+ return cloudAspirations.filter(x=>{
+  const isLpr=isLaporanItem(x);
+  if(adminTypeFilter==='aspirasi' && isLpr) return false;
+  if(adminTypeFilter==='laporan' && !isLpr) return false;
+  if(st && x.status!==st) return false;
+  if(cat && x.category!==cat) return false;
+  const hay=(x.title+' '+x.category+' '+x.code+' '+x.message+' '+x.name+' '+(isLpr?'laporan':'aspirasi')).toLowerCase();
+  return hay.includes(q);
+ });
+}
 function renderAdmin(){
- const q=($('#adminSearch')?.value||'').toLowerCase(),st=$('#adminStatusFilter').value,cat=$('#adminCatFilter').value,items=cloudAspirations.filter(x=>(!st||x.status===st)&&(!cat||x.category===cat)&&(x.title+x.category+x.code+x.message).toLowerCase().includes(q));
- $('#adminList').innerHTML=items.length?items.map(x=>`<article class="entry" data-doc-id="${escapeHTML(x.id||x.code)}"><div class="entry-head"><b>${escapeHTML(x.title)}</b><span class="status">${escapeHTML(x.status)}</span></div><p>${escapeHTML(x.message)}</p><div class="hint">${escapeHTML(x.code)} · ${escapeHTML(x.category)} · ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select>${x.status==='Selesai'?`<button type="button" class="btn outline toggle-papan">${x.papanId?'Turunkan dari papan':'Tampilkan di papan'}</button>`:''}<textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk siswa...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan & status</button><button class="btn danger delete-entry" type="button">Hapus aspirasi</button></div></article>`).join(''):'<div class="empty">Belum ada aspirasi masuk.</div>';
+ const totalAll=cloudAspirations.length;
+ const totalLpr=cloudAspirations.filter(isLaporanItem).length;
+ const totalAsp=totalAll-totalLpr;
+ if($('#countAll')) $('#countAll').textContent=totalAll;
+ if($('#countAsp')) $('#countAsp').textContent=totalAsp;
+ if($('#countLpr')) $('#countLpr').textContent=totalLpr;
+ if($('#adminListHeading')) $('#adminListHeading').textContent=adminTypeFilter==='aspirasi'?'Aspirasi masuk':adminTypeFilter==='laporan'?'Laporan masuk':'Aspirasi & laporan masuk';
+ const gAsp=$('#catGroupAspirasi'),gLpr=$('#catGroupLaporan');
+ if(gAsp) gAsp.hidden=gAsp.disabled=adminTypeFilter==='laporan';
+ if(gLpr) gLpr.hidden=gLpr.disabled=adminTypeFilter==='aspirasi';
+ const items=getFilteredAdminItems();
+ const emptyLabel=adminTypeFilter==='laporan'?'Belum ada laporan masuk.':adminTypeFilter==='aspirasi'?'Belum ada aspirasi masuk.':'Belum ada aspirasi atau laporan masuk.';
+ $('#adminList').innerHTML=items.length?items.map(x=>{
+  const isLpr=isLaporanItem(x);
+  const badge=isLpr?'<span class="type-badge laporan">Laporan</span>':'<span class="type-badge aspirasi">Aspirasi</span>';
+  const bodyHtml=isLpr?`<span class="entry-kronologi-label">Kronologi kejadian</span><p>${escapeHTML(x.message)}</p>`:`<p>${escapeHTML(x.message)}</p>`;
+  const papanBtn=!isLpr && x.status==='Selesai'?`<button type="button" class="btn outline toggle-papan">${x.papanId?'Turunkan dari papan':'Tampilkan di papan'}</button>`:'';
+  const delLabel=isLpr?'Hapus laporan':'Hapus aspirasi';
+  return `<article class="entry${isLpr?' entry-laporan':''}" data-doc-id="${escapeHTML(x.id||x.code)}" data-entry-type="${isLpr?'laporan':'aspirasi'}"><div class="entry-head"><div class="entry-title-wrap">${badge}<b>${escapeHTML(x.title)}</b></div><span class="status${x.status==='Selesai'?' done':''}">${escapeHTML(x.status)}</span></div>${bodyHtml}<div class="hint">${escapeHTML(x.code)} · ${isLpr?'Jenis':'Kategori'}: ${escapeHTML(x.category)} · ${isLpr?'Pelapor':'Pengirim'}: ${escapeHTML(x.name)} · ${new Date(x.date).toLocaleString('id-ID')}</div>${x.response?`<div class="entry-response"><b>Tanggapan tersimpan:</b><p>${escapeHTML(x.response)}</p></div>`:''}<div class="entry-actions"><select class="admin-status" aria-label="Ubah status"><option ${x.status==='Baru'?'selected':''}>Baru</option><option ${x.status==='Diproses'?'selected':''}>Diproses</option><option ${x.status==='Selesai'?'selected':''}>Selesai</option></select>${papanBtn}<textarea class="admin-response" maxlength="1200" placeholder="Tulis tanggapan untuk ${isLpr?'pelapor':'siswa'}...">${escapeHTML(x.response||'')}</textarea><button class="btn primary save-entry" type="button">Simpan tanggapan &amp; status</button><button class="btn danger delete-entry" type="button">${delLabel}</button></div></article>`;
+ }).join(''):`<div class="empty">${emptyLabel}</div>`;
 }
 
 // Expand an individual Menfess card; clicking the backdrop closes it.
@@ -222,9 +281,24 @@ document.addEventListener('keydown',e=>{
 });
 
 $('#mfSearch').addEventListener('input',renderMenfess);$('#adminSearch').addEventListener('input',renderAdmin);['#adminStatusFilter','#adminCatFilter'].forEach(s=>$(s).addEventListener('change',renderAdmin));
+$('#adminTypeTabs')?.addEventListener('click',e=>{
+ const tab=e.target.closest('[data-type-filter]'); if(!tab)return;
+ const next=tab.dataset.typeFilter||'all';
+ if(next===adminTypeFilter)return;
+ adminTypeFilter=next;
+ document.querySelectorAll('#adminTypeTabs [data-type-filter]').forEach(btn=>{
+  const active=btn.dataset.typeFilter===adminTypeFilter;
+  btn.classList.toggle('active',active);
+  btn.setAttribute('aria-selected',String(active));
+ });
+ const catSel=$('#adminCatFilter');
+ if(catSel && catSel.value) catSel.value='';
+ renderAdmin();
+});
 $('#adminList').addEventListener('click',async e=>{
  const card=e.target.closest('.entry'); if(!card)return;
  const id=card.dataset.docId;
+ const isLpr=card.dataset.entryType==='laporan';
  if(e.target.closest('.save-entry')){
   const btn=e.target.closest('.save-entry');btn.disabled=true;
   try{
@@ -235,28 +309,30 @@ $('#adminList').addEventListener('click',async e=>{
    if(row){row.status=nextStatus;row.response=nextResponse.trim();}
    renderAdmin();
    toast('Tanggapan dan status berhasil disimpan.');
-   window.savaPush?.sendTicketNotification({code:row?.code||id,title:row?.title||'Aspirasi',status:nextStatus,response:nextResponse.trim()}).catch(err=>console.warn('Push notification gagal dikirim:',err));
+   window.savaPush?.sendTicketNotification({code:row?.code||id,title:row?.title||(isLpr?'Laporan':'Aspirasi'),status:nextStatus,response:nextResponse.trim()}).catch(err=>console.warn('Push notification gagal dikirim:',err));
   }
   catch(err){toast('Gagal menyimpan. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
  }
  if(e.target.closest('.toggle-papan')){
   const btn=e.target.closest('.toggle-papan'),row=cloudAspirations.find(x=>(x.id||x.code)===id);
+  if(!row || isLaporanItem(row)){toast('Laporan kejadian tidak dapat ditampilkan di papan publik.');return;}
   if(!row.papanId&&!await confirmDelete('papan',row))return;
   btn.disabled=true;
   try{row.papanId=await window.savaDB.togglePapan(row);renderAdmin();await renderPapan();}
   catch(err){toast('Gagal mengubah papan. Periksa Firestore Rules.');btn.disabled=false;}
  }
  if(e.target.closest('.delete-entry')){
-  if(!await confirmDelete('aspirasi'))return;
+  if(!await confirmDelete(isLpr?'laporan':'aspirasi'))return;
   const btn=e.target.closest('.delete-entry');btn.disabled=true;
-  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);refresh();toast('Aspirasi berhasil dihapus dari Firestore.');}
+  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Firestore.');}
   catch(err){toast('Gagal menghapus. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
  }
 });
 $('#exportBtn').addEventListener('click',()=>{
- const rows=cloudAspirations;if(!rows.length){toast('Belum ada data untuk diekspor.');return}
- const cols=['code','date','category','name','title','message','status'];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
- const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='savastalk-aspirasi.csv';a.click();URL.revokeObjectURL(url);toast('File CSV berhasil disiapkan.');
+ const rows=getFilteredAdminItems();if(!rows.length){toast('Belum ada data untuk diekspor.');return}
+ const cols=['type','code','date','category','name','title','message','status','response'];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
+ const fname=adminTypeFilter==='laporan'?'savastalk-laporan.csv':adminTypeFilter==='aspirasi'?'savastalk-aspirasi.csv':'savastalk-aspirasi-laporan.csv';
+ const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fname;a.click();URL.revokeObjectURL(url);toast('File CSV berhasil disiapkan.');
 });
 $('#themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');try { localStorage.setItem('sava_theme',document.body.classList.contains('dark')?'dark':'light'); } catch (_) {}$('#themeBtn').innerHTML=document.body.classList.contains('dark')?'<svg class="sava-icon theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>':'<svg class="sava-icon theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>'});
 try { if(localStorage.getItem('sava_theme')==='dark'){document.body.classList.add('dark');$('#themeBtn').innerHTML='<svg class="sava-icon theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>'} } catch (_) {}
@@ -295,7 +371,7 @@ $('#year').textContent=new Date().getFullYear();refresh();
 
 (function(){
   document.body.classList.add('single-view');
-  const pageIds=['home','fitur','aspirasi','lacak','menfess','osis','tutorial','keterangan','peraturan'];
+  const pageIds=['home','fitur','aspirasi','laporan','lacak','menfess','osis','tutorial','keterangan','peraturan'];
   const views=[...document.querySelectorAll('.page-view')];
   function showPage(id, updateHash=true){
     if(!pageIds.includes(id)) id='home';
@@ -729,14 +805,30 @@ function wrapCanvasText(ctx,text,maxWidth){
  });
  return lines;
 }
+function drawSparkle(ctx,cx,cy,size,color){
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ for(let i=0;i<8;i++){
+  const r=i%2===0?size:size*0.32;
+  const a=(Math.PI/4)*i-Math.PI/2;
+  if(i===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+  else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+ }
+ ctx.closePath(); ctx.fill();
+ ctx.restore();
+}
 function drawSavaEmblem(ctx,x,y,size){
  ctx.save();
  ctx.translate(x,y);
  const s=size/128;
  ctx.scale(s,s);
- ctx.fillStyle='#08734d';
- ctx.beginPath(); ctx.roundRect(4,4,120,120,24); ctx.fill();
- ctx.strokeStyle='#fff'; ctx.lineWidth=7; ctx.lineJoin='round';
+ const g=ctx.createLinearGradient(15,12,112,116);
+ g.addColorStop(0,'#0b9565'); g.addColorStop(1,'#075438');
+ ctx.fillStyle=g;
+ ctx.beginPath(); ctx.roundRect(4,4,120,120,34); ctx.fill();
+ ctx.strokeStyle='#fff'; ctx.lineWidth=6.5; ctx.lineJoin='round';
  ctx.beginPath();
  ctx.moveTo(29,38); ctx.quadraticCurveTo(29,23,44,23); ctx.lineTo(84,23);
  ctx.quadraticCurveTo(99,23,99,38); ctx.lineTo(99,67);
@@ -751,6 +843,27 @@ function drawSavaEmblem(ctx,x,y,size){
  ctx.beginPath(); ctx.moveTo(62,69); ctx.quadraticCurveTo(72,56,85,46); ctx.stroke();
  ctx.lineWidth=5.5;
  ctx.beginPath(); ctx.moveTo(44,51); ctx.lineTo(56,51); ctx.moveTo(44,63); ctx.lineTo(53,63); ctx.stroke();
+ ctx.restore();
+}
+function drawPostalStamp(ctx,cx,cy,r){
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.rotate(-0.14);
+ ctx.strokeStyle='rgba(8,115,77,0.34)';
+ ctx.fillStyle='rgba(8,115,77,0.48)';
+ ctx.lineWidth=2.5;
+ ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+ ctx.setLineDash([4,4]);
+ ctx.lineWidth=1.8;
+ ctx.beginPath(); ctx.arc(0,0,r-9,0,Math.PI*2); ctx.stroke();
+ ctx.setLineDash([]);
+ ctx.textAlign='center'; ctx.textBaseline='middle';
+ ctx.font='800 13px Manrope, sans-serif';
+ ctx.fillText('SAVATSA',0,-11);
+ ctx.font='800 19px Manrope, sans-serif';
+ ctx.fillText('141',0,8);
+ ctx.font='700 10px "DM Sans", sans-serif';
+ ctx.fillText('★ JKT ★',0,24);
  ctx.restore();
 }
 function fitTextLine(ctx,text,maxWidth){
@@ -791,34 +904,7 @@ async function fetchSpotifyMeta(spotifyUrl){
   return fallback;
  }
 }
-const MF_EQ_SPECS=[
- {f1:2.3,f2:5.1,p:0.0},
- {f1:3.1,f2:4.3,p:1.4},
- {f1:2.7,f2:6.2,p:2.7},
- {f1:3.5,f2:4.9,p:0.9},
- {f1:2.1,f2:5.7,p:3.8}
-];
-function drawEqualizerBars(ctx,eq,tSec,staticMode=false){
- if(!eq)return;
- const staticHeights=[22,38,52,30,42];
- ctx.fillStyle='#63d49b';
- MF_EQ_SPECS.forEach((spec,idx)=>{
-  let bh;
-  if(staticMode){
-   bh=staticHeights[idx];
-  }else{
-   const w1=(Math.sin(tSec*spec.f1+spec.p)+1)*0.5;
-   const w2=(Math.sin(tSec*spec.f2+spec.p*1.7)+1)*0.5;
-   const level=0.18+0.82*(w1*0.62+w2*0.38);
-   bh=Math.round(eq.minH+(eq.maxH-eq.minH)*level);
-  }
-  const bx=eq.startX+idx*eq.step;
-  ctx.beginPath();
-  ctx.roundRect(bx,eq.cy-bh/2,eq.barW,bh,eq.barW/2);
-  ctx.fill();
- });
-}
-async function buildMenfessCanvas({name,to,msg,date,spotifyUrl},{skipEq=false}={}){
+async function buildMenfessCanvas({name,to,msg,date,spotifyUrl}){
  if(document.fonts?.ready){
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))]);}catch{}
  }
@@ -830,236 +916,298 @@ async function buildMenfessCanvas({name,to,msg,date,spotifyUrl},{skipEq=false}={
  c.width=W; c.height=H;
  const ctx=c.getContext('2d');
 
- // 1. Solid deep green poster background with crisp faint editorial grid
- ctx.fillStyle='#0c5a3e';
- ctx.fillRect(0,0,W,H);
- ctx.strokeStyle='rgba(255,255,255,0.055)';
- ctx.lineWidth=1;
- for(let gx=60;gx<W;gx+=60){
-  ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,H); ctx.stroke();
+ // 1. Rich emerald & gold atmospheric background
+ const bg=ctx.createLinearGradient(0,0,W,H);
+ bg.addColorStop(0,'#043f2b');
+ bg.addColorStop(.48,'#076b48');
+ bg.addColorStop(1,'#0d9262');
+ ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+ const orb1=ctx.createRadialGradient(130,140,20,130,140,420);
+ orb1.addColorStop(0,'rgba(116,232,179,0.28)'); orb1.addColorStop(1,'rgba(116,232,179,0)');
+ ctx.fillStyle=orb1; ctx.fillRect(0,0,W,H);
+
+ const orb2=ctx.createRadialGradient(970,1180,30,970,1180,460);
+ orb2.addColorStop(0,'rgba(217,164,65,0.26)'); orb2.addColorStop(1,'rgba(217,164,65,0)');
+ ctx.fillStyle=orb2; ctx.fillRect(0,0,W,H);
+
+ // Subtle dot grid texture
+ ctx.fillStyle='rgba(255,255,255,0.06)';
+ for(let gx=48;gx<W;gx+=48){
+  for(let gy=48;gy<H;gy+=48){
+   ctx.beginPath(); ctx.arc(gx,gy,1.6,0,Math.PI*2); ctx.fill();
+  }
  }
- for(let gy=60;gy<H;gy+=60){
-  ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke();
- }
 
- // 2. Main flat print-stationery card with crisp hard offset shadow
- const x=76,y=86,w=W-152,h=H-206,r=18;
- const ink='#13261d';
- const muted='#55685e';
- const rule='#cfc9ba';
+ // Decorative arcs & sparkles in background
+ ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=2;
+ ctx.beginPath(); ctx.arc(980,150,240,0,Math.PI*2); ctx.stroke();
+ ctx.beginPath(); ctx.arc(980,150,185,0,Math.PI*2); ctx.stroke();
+ ctx.beginPath(); ctx.arc(90,1220,210,0,Math.PI*2); ctx.stroke();
+ drawSparkle(ctx,118,88,16,'rgba(232,189,101,0.72)');
+ drawSparkle(ctx,970,220,13,'rgba(185,241,208,0.65)');
+ drawSparkle(ctx,96,1135,12,'rgba(185,241,208,0.55)');
+ drawSparkle(ctx,956,1252,18,'rgba(232,189,101,0.65)');
 
- // Hard editorial shadow
- ctx.fillStyle='#063424';
- ctx.beginPath(); ctx.roundRect(x+14,y+14,w,h,r); ctx.fill();
-
- // Warm cream paper fill
+ // 2. Layered tilted back-card for physical stationery depth
+ const x=84,y=116,w=W-168,h=H-236,r=46;
  ctx.save();
- ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.clip();
- ctx.fillStyle='#f7f4ec';
- ctx.fillRect(x,y,w,h);
-
- // Thin solid green top strip
- ctx.fillStyle='#08734d';
- ctx.fillRect(x,y,w,12);
-
- const padX=56;
- const innerW=w-padX*2;
-
- // 3. Clean Masthead Row
- const mastY=y+46;
- const ls=64;
- ctx.save();
- ctx.fillStyle='#ffffff';
- ctx.beginPath(); ctx.roundRect(x+padX,mastY,ls,ls,12); ctx.fill();
- ctx.strokeStyle=ink; ctx.lineWidth=2;
- ctx.stroke();
- if(logoImg){
-  ctx.beginPath(); ctx.roundRect(x+padX+2,mastY+2,ls-4,ls-4,10); ctx.clip();
-  const ratio=Math.min((ls-8)/logoImg.width,(ls-8)/logoImg.height);
-  const dw=logoImg.width*ratio,dh=logoImg.height*ratio;
-  ctx.drawImage(logoImg,x+padX+(ls-dw)/2,mastY+(ls-dh)/2,dw,dh);
- }else{
-  drawSavaEmblem(ctx,x+padX+2,mastY+2,ls-4);
- }
+ ctx.translate(W/2,H/2);
+ ctx.rotate(-0.028);
+ ctx.fillStyle='rgba(228,244,235,0.22)';
+ ctx.beginPath(); ctx.roundRect(-w/2-6,-h/2+10,w+12,h,r+4); ctx.fill();
  ctx.restore();
 
- ctx.textAlign='left'; ctx.textBaseline='alphabetic';
- ctx.fillStyle=ink; ctx.font='800 32px Manrope, sans-serif';
- ctx.fillText('SAVASTALK',x+padX+82,mastY+31);
- ctx.fillStyle=muted; ctx.font='700 17px "DM Sans", sans-serif';
- ctx.fillText('MENFESS  ·  SMPN 141 JAKARTA',x+padX+82,mastY+55);
+ // 3. Main postcard surface rendered on offscreen canvas so ticket notches are true cutouts
+ const cardC=document.createElement('canvas');
+ cardC.width=W; cardC.height=H;
+ const k=cardC.getContext('2d');
+ const footerY=y+h-172;
+ const padX=60;
 
- const dateStr=(date||new Date().toLocaleDateString('id-ID')).replace(/\//g,' · ');
- ctx.textAlign='right';
- ctx.fillStyle=ink; ctx.font='700 20px "DM Sans", sans-serif';
- ctx.fillText(dateStr,x+w-padX,mastY+38);
- ctx.fillStyle=muted; ctx.font='600 15px "DM Sans", sans-serif';
- ctx.fillText('CATATAN WARGA SAVATSA',x+w-padX,mastY+59);
- ctx.textAlign='left';
+ k.save();
+ k.beginPath(); k.roundRect(x,y,w,h,r); k.clip();
 
- // Masthead divider rule (double-line print feel)
- const rule1Y=mastY+ls+26;
- ctx.strokeStyle=ink; ctx.lineWidth=2.5;
- ctx.beginPath(); ctx.moveTo(x+padX,rule1Y); ctx.lineTo(x+w-padX,rule1Y); ctx.stroke();
- ctx.strokeStyle=rule; ctx.lineWidth=1;
- ctx.beginPath(); ctx.moveTo(x+padX,rule1Y+6); ctx.lineTo(x+w-padX,rule1Y+6); ctx.stroke();
+ // Subtle tinted background inside main card
+ const cardGlow=k.createLinearGradient(x,y,x+w,y+h);
+ cardGlow.addColorStop(0,'#ffffff');
+ cardGlow.addColorStop(.72,'#f8fcf9');
+ cardGlow.addColorStop(1,'#edf6f0');
+ k.fillStyle=cardGlow; k.fillRect(x,y,w,h);
 
- // 4. Clean Recipient Row ("KEPADA")
- const toRowY=rule1Y+36;
- ctx.fillStyle='#08734d'; ctx.font='800 16px "DM Sans", sans-serif';
- ctx.fillText('KEPADA',x+padX,toRowY);
- ctx.fillStyle=ink; ctx.font='800 36px Manrope, sans-serif';
- ctx.fillText(fitTextLine(ctx,to||'Umum',innerW),x+padX,toRowY+42);
+ // Top accent gradient bar
+ const bar=k.createLinearGradient(x,y,x+w,y);
+ bar.addColorStop(0,'#08734d');
+ bar.addColorStop(.6,'#0d9665');
+ bar.addColorStop(1,'#d9a441');
+ k.fillStyle=bar; k.fillRect(x,y,w,14);
 
- const rule2Y=toRowY+64;
- ctx.strokeStyle=rule; ctx.lineWidth=2;
- ctx.beginPath(); ctx.moveTo(x+padX,rule2Y); ctx.lineTo(x+w-padX,rule2Y); ctx.stroke();
+ // Faint corner watermark orbs inside card
+ k.fillStyle='rgba(13,150,101,0.045)';
+ k.beginPath(); k.arc(x+w-40,y+40,180,0,Math.PI*2); k.fill();
+ k.beginPath(); k.arc(x+20,y+h-190,150,0,Math.PI*2); k.fill();
 
- // 5. Main message area with baseline-aligned ruled stationery lines
- const spotifyH=trackMeta?122:0;
- const spotifyGap=trackMeta?28:0;
- const footerH=124;
- const footerY=y+h-footerH;
- const msgTop=rule2Y+24;
- const msgBottom=footerY-24-spotifyH-spotifyGap;
- const msgZoneH=msgBottom-msgTop;
+ // Footer background tint
+ k.fillStyle='#f1f8f3';
+ k.fillRect(x,footerY,w,172);
 
- // Smart message sizing & clean typography (no floating quotes or sparkles)
+ // 4. Header: logo.png + Savastalk title + auto-fit MENFESS pill + Date
+ const lx=x+padX,ly=y+52,ls=62;
+ k.save();
+ k.fillStyle='#ffffff';
+ k.beginPath(); k.roundRect(lx,ly,ls,ls,16); k.fill();
+ k.strokeStyle='#dce8e0'; k.lineWidth=1.8;
+ k.stroke();
+ if(logoImg){
+  k.beginPath(); k.roundRect(lx+2,ly+2,ls-4,ls-4,14); k.clip();
+  const ratio=Math.min((ls-8)/logoImg.width,(ls-8)/logoImg.height);
+  const dw=logoImg.width*ratio,dh=logoImg.height*ratio;
+  k.drawImage(logoImg,lx+(ls-dw)/2,ly+(ls-dh)/2,dw,dh);
+ }else{
+  drawSavaEmblem(k,lx,ly,ls);
+ }
+ k.restore();
+ k.textBaseline='alphabetic'; k.textAlign='left';
+ k.fillStyle='#172b22'; k.font='800 30px Manrope, sans-serif';
+ k.fillText('Savastalk',x+padX+78,y+80);
+ k.font='800 16px "DM Sans", sans-serif';
+ const tagText='MENFESS';
+ const tagW=k.measureText(tagText).width+26;
+ k.fillStyle='#e1f3e8';
+ k.beginPath(); k.roundRect(x+padX+78,y+89,tagW,24,12); k.fill();
+ k.fillStyle='#08734d';
+ k.fillText(tagText,x+padX+91,y+106);
+
+ // Date pill on right
+ const dateStr=date||new Date().toLocaleDateString('id-ID');
+ k.font='700 21px "DM Sans", sans-serif';
+ const dateW=k.measureText(dateStr).width+36;
+ k.fillStyle='#f0f5f2';
+ k.beginPath(); k.roundRect(x+w-padX-dateW,y+62,dateW,44,22); k.fill();
+ k.strokeStyle='#dce8e0'; k.lineWidth=1.5;
+ k.stroke();
+ k.fillStyle='#55685d'; k.textAlign='center';
+ k.fillText(dateStr,x+w-padX-dateW/2,y+91);
+ k.textAlign='left';
+
+ // 5. Recipient postcard band + postal stamp
+ const bandY=y+146,bandH=118,bandW=w-padX*2;
+ k.fillStyle='#f2faf5';
+ k.beginPath(); k.roundRect(x+padX,bandY,bandW,bandH,26); k.fill();
+ k.strokeStyle='#cde6d6'; k.lineWidth=2;
+ k.stroke();
+ k.fillStyle='#08734d';
+ k.fillRect(x+padX+22,bandY+26,6,bandH-52);
+ k.fillStyle='#5c7466'; k.font='800 17px "DM Sans", sans-serif';
+ k.fillText('UNTUK',x+padX+46,bandY+48);
+ k.fillStyle='#102a1e'; k.font='800 34px Manrope, sans-serif';
+ k.fillText(fitTextLine(k,to||'Umum',bandW-195),x+padX+46,bandY+90);
+ drawPostalStamp(k,x+padX+bandW-70,bandY+bandH/2,44);
+
+ // 6. Message showcase zone (dynamically sized & vertically centered!)
+ const msgTop=bandY+bandH+26;
+ const spotifyH=trackMeta?114:0;
+ const spotifyGap=trackMeta?32:0;
+ const msgBottom=footerY-28-spotifyH-spotifyGap;
+ const zoneH=msgBottom-msgTop;
+ const maxMsgW=w-padX*2-48;
  const cleanMsg=String(msg||'').trim();
  const len=cleanMsg.length;
- let fontSize=len<=20?70:len<=55?58:len<=115?46:len<=180?40:35;
- let lineHeight=Math.round(fontSize*1.42);
- ctx.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
- let lines=wrapCanvasText(ctx,cleanMsg,innerW-16);
- while(fontSize>28 && (lines.length*lineHeight>msgZoneH-48 || lines.length>10)){
+
+ // Soft decorative stationery box
+ const innerBoxY=msgTop+8,innerBoxH=zoneH-16;
+ k.fillStyle='rgba(255,255,255,0.72)';
+ k.beginPath(); k.roundRect(x+padX,innerBoxY,w-padX*2,innerBoxH,28); k.fill();
+ k.strokeStyle='rgba(205,230,214,0.75)'; k.lineWidth=1.5;
+ k.stroke();
+
+ // Pick ideal font size based on message length so short text feels bold & full
+ let fontSize=len<=20?76:len<=55?60:len<=110?48:len<=175?41:36;
+ let lineHeight=Math.round(fontSize*1.32);
+ k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
+ let lines=wrapCanvasText(k,cleanMsg,maxMsgW);
+ while(fontSize>28 && (lines.length*lineHeight>innerBoxH-128 || lines.length>10)){
   fontSize-=4;
-  lineHeight=Math.round(fontSize*1.42);
-  ctx.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
-  lines=wrapCanvasText(ctx,cleanMsg,innerW-16);
+  lineHeight=Math.round(fontSize*1.32);
+  k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
+  lines=wrapCanvasText(k,cleanMsg,maxMsgW);
  }
  lines=lines.slice(0,11);
 
+ // Opening & closing oversized decorative quotes
+ k.fillStyle='rgba(13,150,101,0.13)';
+ k.font='800 170px Georgia, serif';
+ k.textAlign='left'; k.textBaseline='top';
+ k.fillText('“',x+padX+26,innerBoxY-6);
+ k.textAlign='right'; k.textBaseline='bottom';
+ k.fillText('”',x+w-padX-26,innerBoxY+innerBoxH+28);
+
+ // Subtle sparkle accents inside the quote area
+ drawSparkle(k,x+w-padX-54,innerBoxY+52,14,'rgba(217,164,65,0.78)');
+ drawSparkle(k,x+padX+56,innerBoxY+innerBoxH-48,11,'rgba(13,150,101,0.48)');
+
+ // Centered message text with subtle accent bar for short notes
  const totalTextH=lines.length*lineHeight;
- const startY=msgTop+msgZoneH/2-totalTextH/2+lineHeight/2;
-
- // Faint ruled stationery lines aligned neatly under the text baselines
- const baseOffset=Math.round(fontSize*0.46);
- const firstLineY=startY+baseOffset;
- ctx.strokeStyle='rgba(190,184,167,0.48)';
- ctx.lineWidth=1.5;
- for(let ly=firstLineY;ly>msgTop+28;ly-=lineHeight){
-  ctx.beginPath(); ctx.moveTo(x+padX,ly); ctx.lineTo(x+w-padX,ly); ctx.stroke();
- }
- for(let ly=firstLineY+lineHeight;ly<msgBottom-14;ly+=lineHeight){
-  ctx.beginPath(); ctx.moveTo(x+padX,ly); ctx.lineTo(x+w-padX,ly); ctx.stroke();
- }
-
- ctx.fillStyle=ink;
- ctx.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
- ctx.textAlign='left';
- ctx.textBaseline='middle';
+ const isShort=lines.length<=3;
+ k.fillStyle='#14281f';
+ k.font=`700 ${fontSize}px Manrope, "DM Sans", sans-serif`;
+ k.textAlign=isShort?'center':'left';
+ k.textBaseline='middle';
+ const startY=innerBoxY+innerBoxH/2-totalTextH/2+lineHeight/2;
+ const textX=isShort?x+w/2:x+padX+42;
  lines.forEach((line,i)=>{
-  ctx.fillText(line,x+padX+4,startY+i*lineHeight);
+  k.fillText(line,textX,startY+i*lineHeight);
  });
- ctx.textBaseline='alphabetic';
 
- // 6. Optional Spotify mini-player bar (clean dark ink strip)
- let eqMeta=null;
+ if(isShort){
+  const accentW=86,accentY=Math.min(innerBoxY+innerBoxH-42,startY+lines.length*lineHeight+6);
+  const ag=k.createLinearGradient(x+w/2-accentW/2,0,x+w/2+accentW/2,0);
+  ag.addColorStop(0,'#08734d'); ag.addColorStop(1,'#d9a441');
+  k.fillStyle=ag;
+  k.beginPath(); k.roundRect(x+w/2-accentW/2,accentY,accentW,6,3); k.fill();
+ }
+ k.textAlign='left'; k.textBaseline='alphabetic';
+
+ // 7. Optional Spotify mini player card
  if(trackMeta){
-  const sx=x+padX,sy=footerY-28-spotifyH,sw=innerW;
-  ctx.fillStyle=ink;
-  ctx.beginPath(); ctx.roundRect(sx,sy,sw,spotifyH,14); ctx.fill();
-
-  const ax=sx+20,ay=sy+19,as=84;
+  const sy=footerY-28-spotifyH,sx=x+padX,sw=w-padX*2;
+  const sg=k.createLinearGradient(sx,sy,sx+sw,sy+spotifyH);
+  sg.addColorStop(0,'#172620'); sg.addColorStop(1,'#0f1c17');
+  k.fillStyle=sg;
+  k.beginPath(); k.roundRect(sx,sy,sw,spotifyH,26); k.fill();
+  // Real Spotify album cover (fallback: vinyl disc icon)
+  const vx=sx+56,vy=sy+spotifyH/2;
   if(trackMeta.coverImg){
-   ctx.save();
-   ctx.beginPath(); ctx.roundRect(ax,ay,as,as,8); ctx.clip();
-   ctx.drawImage(trackMeta.coverImg,ax,ay,as,as);
-   ctx.restore();
+   const ax=sx+22,ay=sy+19,as=76;
+   k.save();
+   k.beginPath(); k.roundRect(ax,ay,as,as,16); k.clip();
+   k.drawImage(trackMeta.coverImg,ax,ay,as,as);
+   k.restore();
+   k.strokeStyle='rgba(255,255,255,0.22)'; k.lineWidth=1.5;
+   k.beginPath(); k.roundRect(ax,ay,as,as,16); k.stroke();
   }else{
-   ctx.fillStyle='#08734d';
-   ctx.beginPath(); ctx.roundRect(ax,ay,as,as,8); ctx.fill();
-   ctx.fillStyle='#f7f4ec';
-   ctx.beginPath(); ctx.arc(ax+as/2,ay+as/2,24,0,Math.PI*2); ctx.fill();
-   ctx.fillStyle=ink;
-   ctx.beginPath(); ctx.arc(ax+as/2,ay+as/2,8,0,Math.PI*2); ctx.fill();
+   k.fillStyle='#0d9665';
+   k.beginPath(); k.arc(vx,vy,33,0,Math.PI*2); k.fill();
+   k.strokeStyle='rgba(255,255,255,0.2)'; k.lineWidth=1.5;
+   k.beginPath(); k.arc(vx,vy,26,0,Math.PI*2); k.stroke();
+   k.fillStyle='#10241c';
+   k.beginPath(); k.arc(vx,vy,19,0,Math.PI*2); k.fill();
+   k.fillStyle='#d9a441';
+   k.beginPath(); k.arc(vx,vy,8,0,Math.PI*2); k.fill();
   }
-
-  const tx=sx+124;
-  const maxTrackW=sw-124-112;
-  ctx.fillStyle='#63d49b'; ctx.font='800 15px "DM Sans", sans-serif';
-  ctx.fillText('LAGU PILIHAN',tx,sy+40);
-  ctx.fillStyle='#f7f4ec'; ctx.font='800 28px Manrope, sans-serif';
-  ctx.fillText(fitTextLine(ctx,trackMeta.title,maxTrackW),tx,sy+72);
-  ctx.fillStyle='rgba(247,244,236,0.7)'; ctx.font='600 19px "DM Sans", sans-serif';
-  ctx.fillText(fitTextLine(ctx,trackMeta.artist,maxTrackW),tx,sy+99);
-
-  eqMeta={
-   startX:sx+sw-86,
-   step:13,
-   barW:7,
-   cy:sy+spotifyH/2-2,
-   minH:12,
-   maxH:54,
-   px:sx+sw-94,
-   py:sy+16,
-   pw:82,
-   ph:spotifyH-36,
-   barX:sx+20,
-   barY:sy+spotifyH-8,
-   barWTotal:sw-40
-  };
-  if(!skipEq){
-   drawEqualizerBars(ctx,eqMeta,0,true);
-  }
+  // Track text
+  const tx=trackMeta.coverImg?sx+118:sx+108;
+  k.fillStyle='#69d6a2'; k.font='800 15px "DM Sans", sans-serif';
+  k.fillText('LAGU PILIHAN · SPOTIFY',tx,sy+38);
+  k.fillStyle='#ffffff'; k.font='800 26px Manrope, sans-serif';
+  k.fillText(fitTextLine(k,trackMeta.title,sw-(tx-sx)-102),tx,sy+69);
+  k.fillStyle='rgba(237,245,239,0.72)'; k.font='600 19px "DM Sans", sans-serif';
+  k.fillText(fitTextLine(k,trackMeta.artist,sw-(tx-sx)-102),tx,sy+96);
+  // Equalizer bars on right
+  const barHeights=[18,32,44,26,36];
+  k.fillStyle='#69d6a2';
+  barHeights.forEach((bh,idx)=>{
+   const bx=sx+sw-78+idx*11;
+   k.beginPath(); k.roundRect(bx,vy-bh/2,6,bh,3); k.fill();
+  });
  }
 
- // 7. Crisp Sender Footer ("DARI")
- ctx.strokeStyle=ink; ctx.lineWidth=2.5;
- ctx.beginPath(); ctx.moveTo(x+padX,footerY); ctx.lineTo(x+w-padX,footerY); ctx.stroke();
+ // 8. Dashed ticket divider line
+ k.save();
+ k.setLineDash([10,10]);
+ k.strokeStyle='#c8ddd0'; k.lineWidth=2.5;
+ k.beginPath(); k.moveTo(x+32,footerY); k.lineTo(x+w-32,footerY); k.stroke();
+ k.restore();
 
+ // 9. Footer: Sender avatar + Dari + School branding
  const sender=String(name||'Anonim').trim()||'Anonim';
- ctx.fillStyle=muted; ctx.font='800 15px "DM Sans", sans-serif';
- ctx.fillText('DARI',x+padX,footerY+44);
- ctx.fillStyle=ink; ctx.font='800 30px Manrope, sans-serif';
- ctx.fillText(fitTextLine(ctx,sender,innerW-270),x+padX,footerY+84);
+ const initial=(sender[0]||'A').toUpperCase();
+ const avX=x+padX+36,avY=footerY+86;
+ const avGrad=k.createLinearGradient(avX-34,avY-34,avX+34,avY+34);
+ avGrad.addColorStop(0,'#08734d'); avGrad.addColorStop(1,'#14b178');
+ k.fillStyle=avGrad;
+ k.beginPath(); k.arc(avX,avY,34,0,Math.PI*2); k.fill();
+ k.fillStyle='#fff'; k.font='800 30px Manrope, sans-serif';
+ k.textAlign='center'; k.textBaseline='middle';
+ k.fillText(initial,avX,avY+1);
 
- ctx.textAlign='right';
- ctx.fillStyle='#08734d'; ctx.font='800 22px Manrope, sans-serif';
- ctx.fillText('SAVATSA 141',x+w-padX,footerY+60);
- ctx.fillStyle=muted; ctx.font='600 16px "DM Sans", sans-serif';
- ctx.fillText('Ruang Aspirasi & Menfess',x+w-padX,footerY+86);
- ctx.textAlign='left';
+ k.textAlign='left'; k.textBaseline='alphabetic';
+ k.fillStyle='#5c7466'; k.font='800 16px "DM Sans", sans-serif';
+ k.fillText('DARI',x+padX+88,footerY+72);
+ k.fillStyle='#14281f'; k.font='800 32px Manrope, sans-serif';
+ k.fillText(fitTextLine(k,sender,w-padX*2-360),x+padX+88,footerY+109);
+
+ k.textAlign='right';
+ k.fillStyle='#08734d'; k.font='800 24px Manrope, sans-serif';
+ k.fillText('SMPN 141 Jakarta',x+w-padX,footerY+80);
+ k.fillStyle='#68786f'; k.font='600 17px "DM Sans", sans-serif';
+ k.fillText('Suara siswa, aksi bersama.',x+w-padX,footerY+108);
+ k.textAlign='left';
+ k.restore();
+
+ // True transparent side ticket notches cut out of the postcard
+ k.save();
+ k.globalCompositeOperation='destination-out';
+ k.beginPath(); k.arc(x,footerY,20,0,Math.PI*2); k.fill();
+ k.beginPath(); k.arc(x+w,footerY,20,0,Math.PI*2); k.fill();
+ k.restore();
+
+ // Composite notched postcard onto main background with deep soft shadow
+ ctx.save();
+ ctx.shadowColor='rgba(2,28,18,0.34)';
+ ctx.shadowBlur=64;
+ ctx.shadowOffsetY=26;
+ ctx.drawImage(cardC,0,0);
  ctx.restore();
 
- // Crisp outer ink border around card
- ctx.strokeStyle=ink; ctx.lineWidth=3;
- ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.stroke();
-
- // 8. Minimal footer caption on green background
- ctx.fillStyle='rgba(247,244,236,0.82)';
- ctx.font='700 20px "DM Sans", sans-serif';
- ctx.textAlign='left';
- ctx.fillText('savastalk',x,H-56);
- ctx.textAlign='right';
- ctx.font='600 18px "DM Sans", sans-serif';
- ctx.fillText('suara siswa, aksi bersama',x+w,H-56);
+ // 10. Outer bottom watermark
+ ctx.textAlign='center';
+ ctx.fillStyle='rgba(235,250,242,0.82)';
+ ctx.font='700 22px "DM Sans", sans-serif';
+ ctx.fillText('SAVASTALK  ·  SEBARKAN HAL BAIK DI SAVATSA',W/2,H-58);
  ctx.textAlign='left';
 
- c.__eqMeta=eqMeta;
  return c;
-}
-function pickVideoMimeType(){
- if(typeof MediaRecorder==='undefined' || !MediaRecorder.isTypeSupported)return '';
- const types=[
-  'video/mp4;codecs=avc1.42E01E',
-  'video/mp4;codecs=avc1',
-  'video/mp4',
-  'video/webm;codecs=vp8',
-  'video/webm;codecs=vp9',
-  'video/webm'
- ];
- return types.find(t=>MediaRecorder.isTypeSupported(t))||'';
 }
 async function shareMenfessAsImage(payload){
  const c=await buildMenfessCanvas(payload);
@@ -1077,187 +1225,6 @@ async function shareMenfessAsImage(payload){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
  toast('Gambar menfess disimpan!');
 }
-async function shareMenfessAsVideo(payload){
- if(typeof MediaRecorder==='undefined'){
-  throw new Error('Browser ini belum mendukung pembuatan video.');
- }
- const DURATION_MS=25000;
- const FPS=25;
- const FRAME_MS=1000/FPS;
- const baseC=await buildMenfessCanvas(payload,{skipEq:true});
- const eq=baseC.__eqMeta;
- if(!eq){
-  throw new Error('Menfess ini tidak memiliki tautan lagu Spotify.');
- }
-
- // Render ke resolusi 720x900 (4:5 tajam & ringan agar encoder HP tidak drop frame)
- const VW=720,VH=900;
- const scale=VW/baseC.width;
- const liveC=document.createElement('canvas');
- liveC.width=VW; liveC.height=VH;
- if(!liveC.captureStream){
-  throw new Error('Browser ini belum mendukung perekaman canvas.');
- }
- const ctx=liveC.getContext('2d');
- ctx.drawImage(baseC,0,0,VW,VH);
- const scaledEq={
-  startX:eq.startX*scale,
-  step:eq.step*scale,
-  barW:eq.barW*scale,
-  cy:eq.cy*scale,
-  minH:eq.minH*scale,
-  maxH:eq.maxH*scale,
-  px:eq.px*scale,
-  py:eq.py*scale,
-  pw:eq.pw*scale,
-  ph:eq.ph*scale,
-  barX:eq.barX*scale,
-  barY:eq.barY*scale,
-  barWTotal:eq.barWTotal*scale
- };
- drawEqualizerBars(ctx,scaledEq,0,false);
-
- // Tampilkan dialog progres + preview hidup saat merekam 25 detik
- const overlay=document.createElement('div');
- overlay.className='vid-rec-overlay';
- overlay.innerHTML=`<div class="vid-rec-box" role="dialog" aria-modal="true" aria-labelledby="vidRecTitle"><h3 id="vidRecTitle">Membuat video 25 detik</h3><p class="vid-rec-sub">Equalizer bergerak otomatis (tanpa audio Spotify). Biarkan layar tetap menyala sampai 100%.</p><div class="vid-rec-preview"></div><div class="vid-rec-bar"><span id="vidRecFill"></span></div><div class="vid-rec-meta"><span id="vidRecTime">0 / 25 dtk</span><span id="vidRecPct">0%</span></div><button type="button" class="btn outline vid-rec-cancel">Batal</button></div>`;
- overlay.querySelector('.vid-rec-preview').appendChild(liveC);
- document.body.appendChild(overlay);
- document.body.classList.add('mf-card-open');
-
- const fillEl=overlay.querySelector('#vidRecFill');
- const timeEl=overlay.querySelector('#vidRecTime');
- const pctEl=overlay.querySelector('#vidRecPct');
- const cancelBtn=overlay.querySelector('.vid-rec-cancel');
-
- let cancelled=false;
- const mimeType=pickVideoMimeType();
- // Gunakan captureStream(0) + requestFrame() jika tersedia agar setiap frame dikirim konsisten
- const manualFrame=typeof CanvasCaptureMediaStreamTrack!=='undefined' && typeof CanvasCaptureMediaStreamTrack.prototype.requestFrame==='function';
- const stream=liveC.captureStream(manualFrame?0:FPS);
- const videoTrack=stream.getVideoTracks()[0];
- const pushFrame=()=>{if(manualFrame && videoTrack?.requestFrame) try{videoTrack.requestFrame();}catch{}};
-
- const chunks=[];
- let recorder;
- const recOpts={videoBitsPerSecond:1800000};
- if(mimeType) recOpts.mimeType=mimeType;
- try{
-  recorder=new MediaRecorder(stream,recOpts);
- }catch{
-  recorder=new MediaRecorder(stream);
- }
- const stopPromise=new Promise((resolve,reject)=>{
-  recorder.ondataavailable=ev=>{if(ev.data && ev.data.size>0) chunks.push(ev.data);};
-  recorder.onstop=()=>resolve();
-  recorder.onerror=ev=>reject(ev.error||new Error('Gagal merekam video.'));
- });
-
- const startTime=performance.now();
- let lastDraw=0;
- let rafId=null;
- let timerId=null;
- const drawAt=elapsed=>{
-  const ratio=Math.min(1,elapsed/DURATION_MS);
-  const sec=Math.min(25,Math.floor(elapsed/1000));
-  // Redraw area equalizer saja agar ringan & mulus
-  ctx.drawImage(baseC,eq.px,eq.py,eq.pw,eq.ph,scaledEq.px,scaledEq.py,scaledEq.pw,scaledEq.ph);
-  drawEqualizerBars(ctx,scaledEq,elapsed/1000,false);
-  // Garis progres tipis di tepi bawah bar lagu
-  ctx.fillStyle='rgba(247,244,236,0.16)';
-  ctx.fillRect(scaledEq.barX,scaledEq.barY,scaledEq.barWTotal,Math.max(2,3*scale));
-  ctx.fillStyle='#63d49b';
-  ctx.fillRect(scaledEq.barX,scaledEq.barY,scaledEq.barWTotal*ratio,Math.max(2,3*scale));
-  pushFrame();
-
-  const pct=Math.round(ratio*100);
-  fillEl.style.width=`${pct}%`;
-  timeEl.textContent=`${sec} / 25 dtk`;
-  pctEl.textContent=`${pct}%`;
- };
- const stopLoops=()=>{
-  if(rafId!==null){cancelAnimationFrame(rafId);rafId=null;}
-  if(timerId!==null){clearInterval(timerId);timerId=null;}
- };
- const cleanup=()=>{
-  stopLoops();
-  stream.getTracks().forEach(t=>t.stop());
-  overlay.remove();
-  if(!document.querySelector('.mf-card-overlay')) document.body.classList.remove('mf-card-open');
- };
- cancelBtn.addEventListener('click',()=>{
-  cancelled=true;
-  stopLoops();
-  if(recorder.state!=='inactive') recorder.stop();
- });
-
- const finishIfDone=elapsed=>{
-  if(elapsed>=DURATION_MS && recorder.state!=='inactive'){
-   stopLoops();
-   drawAt(DURATION_MS);
-   setTimeout(()=>{
-    if(recorder.state!=='inactive') recorder.stop();
-   },120);
-   return true;
-  }
-  return false;
- };
-
- const step=(now=performance.now())=>{
-  if(cancelled || recorder.state==='inactive')return;
-  const elapsed=now-startTime;
-  if(now-lastDraw>=FRAME_MS || elapsed>=DURATION_MS){
-   lastDraw=now;
-   drawAt(elapsed);
-  }
-  if(!finishIfDone(elapsed)){
-   rafId=requestAnimationFrame(step);
-  }
- };
-
- try{
-  // Tanpa timeslice agar durasi container MP4/WebM difinalisasi utuh saat stop()
-  recorder.start();
-  drawAt(0);
-  lastDraw=performance.now();
-  rafId=requestAnimationFrame(step);
-  // Cadangan ringan agar timer tetap maju meski frame rate browser sempat melambat
-  timerId=setInterval(()=>{
-   if(cancelled || recorder.state==='inactive')return;
-   const now=performance.now();
-   const elapsed=now-startTime;
-   if(now-lastDraw>=FRAME_MS*2){
-    lastDraw=now;
-    drawAt(elapsed);
-   }
-   finishIfDone(elapsed);
-  },250);
-
-  await stopPromise;
-  if(cancelled){toast('Pembuatan video dibatalkan.');return;}
-
-  const finalType=recorder.mimeType||mimeType||'video/webm';
-  const isMp4=finalType.includes('mp4');
-  const ext=isMp4?'mp4':'webm';
-  const filename=`savastalk-menfess.${ext}`;
-  const blob=new Blob(chunks,{type:finalType});
-  if(!blob.size) throw new Error('Hasil video kosong.');
-
-  const file=new File([blob],filename,{type:finalType});
-  if(navigator.canShare && navigator.canShare({files:[file]})){
-   try{await navigator.share({files:[file],title:'Menfess Savastalk'}); return;}
-   catch(err){if(err.name==='AbortError')return;}
-  }
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url; a.download=filename;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
-  toast(`Video menfess (.${ext}) berhasil disimpan!`);
- }finally{
-  cleanup();
- }
-}
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('.share-mf-img'); if(!btn)return;
  btn.disabled=true;
@@ -1266,15 +1233,5 @@ document.addEventListener('click',async e=>{
  try{
   await shareMenfessAsImage({name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date,spotifyUrl:btn.dataset.spotify||''});
  }catch{toast('Gagal membuat gambar menfess.');}
- finally{btn.innerHTML=prev;btn.disabled=false;}
-});
-document.addEventListener('click',async e=>{
- const btn=e.target.closest('.share-mf-video'); if(!btn)return;
- btn.disabled=true;
- const prev=btn.innerHTML;
- btn.textContent='Menyiapkan...';
- try{
-  await shareMenfessAsVideo({name:btn.dataset.name,to:btn.dataset.to,msg:btn.dataset.msg,date:btn.dataset.date,spotifyUrl:btn.dataset.spotify||''});
- }catch(err){toast(err?.message||'Gagal membuat video menfess.');}
  finally{btn.innerHTML=prev;btn.disabled=false;}
 });
