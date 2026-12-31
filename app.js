@@ -61,14 +61,14 @@ $('#aspirationForm').addEventListener('submit',async e=>{
   const title=$('#aspTitle').value.trim(),message=$('#aspMessage').value.trim();
   cekKataKasar(title,message,anonymous?'':name);
   const item={code:ticketCode(),type:'aspirasi',category:$('#aspCategory').value,name,anonymous,title,message,date:new Date().toISOString(),status:'Baru'};
-  if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
+  if(!window.savaDB) throw new Error('Server belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_asp',Date.now()); cloudAspirations.unshift(item);
   if(aspirasiLoaded) window.savaDB.syncPublicStats?.(cloudAspirations); else { publicStats.aspirasi+=1; window.savaDB.incrementPublicStat?.('aspirasi'); }
   watchTicket(item); renderMyTickets();
   $('#aspResult').classList.add('show');$('#aspResult').innerHTML=`<b>Terima kasih, aspirasi berhasil dikirim.</b><p>Kode tiket kamu:</p><div class="ticket">${item.code}</div><p class="hint">Simpan kode ini untuk melacak status aspirasi. Tiket ini otomatis dipantau untuk notifikasi tanggapan OSIS.</p><button class="btn secondary" type="button" id="copyTicket">Salin kode</button>`;
   $('#copyTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
-  e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Firestore.');
- } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
+  e.target.reset();refresh();toast('Aspirasi berhasil dikirim ke Server.');
+ } catch(err) { toast('Gagal mengirim: '+(err.message||'Periksa koneksi internet.')); }
  finally {button.disabled=false;}
 });
 $('#laporanForm')?.addEventListener('submit',async e=>{
@@ -82,14 +82,14 @@ $('#laporanForm')?.addEventListener('submit',async e=>{
   cekPrivasiTelepon(chronology,anonymous?'':name);
   const title=`Laporan: ${category}`;
   const item={code:ticketCode(),type:'laporan',category,name,anonymous,title,message:chronology,date:new Date().toISOString(),status:'Baru'};
-  if(!window.savaDB) throw new Error('Firebase belum siap. Coba beberapa saat lagi.');
+  if(!window.savaDB) throw new Error('Server belum siap. Coba beberapa saat lagi.');
   await window.savaDB.addAspirasi(item); save('jeda_lpr',Date.now()); cloudAspirations.unshift(item);
   if(aspirasiLoaded) window.savaDB.syncPublicStats?.(cloudAspirations); else { publicStats.laporan+=1; window.savaDB.incrementPublicStat?.('laporan'); }
   watchTicket(item); renderMyTickets();
   $('#lprResult').classList.add('show');$('#lprResult').innerHTML=`<b>Terima kasih, laporan kamu berhasil dikirim.</b><p>Kode tiket laporan:</p><div class="ticket">${item.code}</div><p class="hint">Laporanmu masuk ke dashboard admin secara privat dan tidak ditampilkan di papan publik. Simpan kode ini untuk memantau tindak lanjut.</p><button class="btn secondary" type="button" id="copyLaporanTicket">Salin kode</button>`;
   $('#copyLaporanTicket').onclick=()=>{navigator.clipboard?.writeText(item.code).then(()=>toast('Kode tiket laporan disalin.')).catch(()=>toast('Salin kode tiket secara manual.'))};
   e.target.reset();refresh();toast('Laporan berhasil dikirim.');
- } catch(err) { toast('Gagal mengirim laporan: '+(err.message||'Periksa koneksi dan Firestore Rules.')); }
+ } catch(err) { toast('Gagal mengirim laporan: '+(err.message||'Periksa koneksi internet.')); }
  finally {button.disabled=false;}
 });
 async function track(){
@@ -107,7 +107,7 @@ async function track(){
    else{watchTicket(item);toast('Tiket dipantau! Kamu akan diberi tahu jika OSIS menanggapi.');}
    track();
   });
- } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Pastikan Firestore Rules mengizinkan pembacaan tiket berdasarkan kode.';}
+ } catch(err){$('#trackResult').textContent='Tidak bisa melacak tiket. Periksa koneksi internet.';}
 }
 $('#trackBtn').addEventListener('click',track);$('#ticketInput').addEventListener('keydown',e=>{if(e.key==='Enter')track()});
 function spotifyTrackUrl(raw){
@@ -186,10 +186,10 @@ $('#menfessForm').addEventListener('submit',async e=>{
   const name=$('#mfName').value.trim()||'Anonim',to=($('#mfTo')?.value||'').trim()||'Umum',message=$('#mfMessage').value.trim();
   cekKataKasar(name,to,message);
   const item={name,to,message,spotifyUrl:spotify?.url||'',date:new Date().toISOString()};
-  if(!window.savaDB) throw new Error('Firebase belum siap.');
+  if(!window.savaDB) throw new Error('Server belum siap.');
   await window.savaDB.addMenfess(item);
   save('jeda_mf',Date.now());cloudMenfess.unshift(item);e.target.reset();refresh();showMfView('feed');showMenfessSuccess();
- } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi dan Firestore Rules.');}
+ } catch(err){toast(err.message||'Gagal mengirim. Periksa koneksi internet.');}
  finally{button.disabled=false;}
 });
 function renderMenfess(){
@@ -316,7 +316,7 @@ $('#adminList').addEventListener('click',async e=>{
    toast('Tanggapan dan status berhasil disimpan.');
    window.savaPush?.sendTicketNotification({code:row?.code||id,title:row?.title||(isLpr?'Laporan':'Aspirasi'),status:nextStatus,response:nextResponse.trim()}).catch(err=>console.warn('Push notification gagal dikirim:',err));
   }
-  catch(err){toast('Gagal menyimpan. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
+  catch(err){toast('Gagal menyimpan. Periksa koneksi internet.');btn.disabled=false;}
  }
  if(e.target.closest('.toggle-papan')){
   const btn=e.target.closest('.toggle-papan'),row=cloudAspirations.find(x=>(x.id||x.code)===id);
@@ -324,13 +324,13 @@ $('#adminList').addEventListener('click',async e=>{
   if(!row.papanId&&!await confirmDelete('papan',row))return;
   btn.disabled=true;
   try{row.papanId=await window.savaDB.togglePapan(row);renderAdmin();await renderPapan();}
-  catch(err){toast('Gagal mengubah papan. Periksa Firestore Rules.');btn.disabled=false;}
+  catch(err){toast('Gagal mengubah papan. Periksa koneksi internet.');btn.disabled=false;}
  }
  if(e.target.closest('.delete-entry')){
   if(!await confirmDelete(isLpr?'laporan':'aspirasi'))return;
   const btn=e.target.closest('.delete-entry');btn.disabled=true;
-  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);window.savaDB.syncPublicStats?.(cloudAspirations);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Firestore.');}
-  catch(err){toast('Gagal menghapus. Periksa Firestore Rules dan koneksi.');btn.disabled=false;}
+  try{await window.savaDB.deleteAspirasi(id);cloudAspirations=cloudAspirations.filter(x=>(x.id||x.code)!==id);window.savaDB.syncPublicStats?.(cloudAspirations);refresh();toast((isLpr?'Laporan':'Aspirasi')+' berhasil dihapus dari Server.');}
+  catch(err){toast('Gagal menghapus. Periksa koneksi internet.');btn.disabled=false;}
  }
 });
 $('#exportBtn').addEventListener('click',()=>{
@@ -498,7 +498,7 @@ document.getElementById('adminMenfessList')?.addEventListener('click',async e=>{
   cloudMenfess=cloudMenfess.filter(x=>x.id!==id);
   window.cloudMenfessCache=cloudMenfess;
   refresh();toast('Menfess berhasil dihapus.');
- }catch(err){btn.disabled=false;toast('Gagal menghapus menfess. Periksa koneksi dan Firestore Rules.');}
+ }catch(err){btn.disabled=false;toast('Gagal menghapus menfess. Periksa koneksi internet.');}
 });
 
 // OSIS response notifications for watched tickets (real-time + FCM push)

@@ -98,7 +98,7 @@ window.savaPush = {
  async registerTicket(code){
   if(!('Notification' in window) || !('serviceWorker' in navigator)) throw new Error('Browser tidak mendukung push notification.');
   if(!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes('PASTE_')) throw new Error('VAPID public key belum dipasang.');
-  if(!(await isSupported())) throw new Error('Firebase Messaging tidak didukung browser ini.');
+  if(!(await isSupported())) throw new Error('Server Messaging tidak didukung browser ini.');
   let permission=Notification.permission;
   if(permission==='default') permission=await Notification.requestPermission();
   if(permission!=='granted') throw new Error('Izin notifikasi tidak diberikan.');
